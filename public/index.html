@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ahmed Ibrahim Academy</title>
+  <meta name="description" content="Courses, live sessions and ready-made templates — Excel, Power BI, Dynamics, HR, accounting and more." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="progress-top" id="scrollBar"></div>
+
+  <div class="clockbar">
+    <div class="wrap clockbar-in">
+      <div class="clocks" id="clocks"></div>
+      <a href="#schedule" class="next-live hidden" id="nextLive"></a>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a href="#top" class="brand"><span class="logo" id="logo">AI</span><span id="brandName">Ahmed Ibrahim Academy</span></a>
+      <nav class="nav" id="nav">
+        <a href="#courses" data-i18n="nav_courses">الكورسات</a>
+        <a href="#schedule" data-i18n="nav_schedule">المواعيد</a>
+        <a href="#templates" data-i18n="nav_templates">التمبلتات</a>
+        <a href="#about" data-i18n="nav_about">عنّي</a>
+        <a href="#contact" data-i18n="nav_contact">تواصل</a>
+      </nav>
+      <div class="nav-tools">
+        <button id="loginBtn" class="pill accent" type="button" data-i18n="login">دخول</button>
+        <button id="meBtn" class="pill me hidden" type="button"><span class="me-ava" id="meAva"></span><span id="meName"></span></button>
+        <button id="langBtn" class="pill" type="button">EN</button>
+        <button id="themeBtn" class="pill icon" type="button" aria-label="theme">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero" id="top">
+    <div class="hero-bg" aria-hidden="true"><div class="cells"></div></div>
+    <div class="wrap hero-in">
+      <div class="hero-text">
+        <p class="eyebrow" id="heroEyebrow"></p>
+        <h1><span data-i18n="learn">اتعلّم</span> <span class="typed-word" id="typed"></span><span class="caret">|</span></h1>
+        <p id="heroBio" class="bio"></p>
+        <div class="hero-cta">
+          <a href="#courses" class="btn primary" data-i18n="cta_courses">تصفّح الكورسات</a>
+          <button type="button" class="btn ghost" id="freeCta" data-i18n="cta_free">ابدأ مجانًا</button>
+        </div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="hero-art">
+        <div class="avatar" id="avatar"><span>AI</span></div>
+        <div class="float-chips" aria-hidden="true">
+          <span>=XLOOKUP()</span><span>Power Query</span><span>DAX</span><span>SQL ⇄ Excel</span>
+        </div>
+        <div class="hero-next hidden" id="heroNext"></div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <!-- Courses -->
+    <section id="courses" class="wrap section">
+      <div class="section-head reveal">
+        <div>
+          <p class="kicker" data-i18n="courses_kicker">تعلّم خطوة بخطوة</p>
+          <h3 data-i18n="courses_title">الكورسات</h3>
+        </div>
+        <p class="muted section-sub" data-i18n="courses_sub">الكورسات المجانية مفتوحة للكل، والكورسات المقفولة بتتفتح للمشتركين بعد تسجيل الدخول.</p>
+      </div>
+      <div class="toolbar reveal">
+        <div class="filters" id="groupFilters"></div>
+        <div class="toolbar-right">
+          <input id="courseSearch" class="search" type="search" data-i18n-ph="course_search" placeholder="دوّر على كورس…" />
+          <select id="accessFilter" class="select">
+            <option value="all" data-i18n="af_all">كل الكورسات</option>
+            <option value="free" data-i18n="af_free">المجانية</option>
+            <option value="paid" data-i18n="af_paid">بالاشتراك</option>
+            <option value="mine" data-i18n="af_mine">كورساتي</option>
+          </select>
+        </div>
+      </div>
+      <div id="courseGrid" class="course-grid"></div>
+      <p id="courseEmpty" class="empty hidden" data-i18n="course_none">مفيش كورسات بالفلتر ده.</p>
+    </section>
+
+    <!-- Schedule -->
+    <section id="schedule" class="section band">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div>
+            <p class="kicker" data-i18n="sched_kicker">محاضرات لايف</p>
+            <h3 data-i18n="sched_title">المواعيد القادمة</h3>
+          </div>
+          <p class="muted section-sub" id="schedSub"></p>
+        </div>
+        <div id="sessionList" class="session-list"></div>
+        <p id="sessionEmpty" class="empty hidden" data-i18n="sched_empty">مفيش محاضرات متحددة دلوقتي — تابع الصفحة أو اسأل المساعد.</p>
+      </div>
+    </section>
+
+    <!-- Templates -->
+    <section id="templates" class="wrap section">
+      <div class="section-head reveal">
+        <div>
+          <p class="kicker" data-i18n="tpl_kicker">جاهزة للاستخدام</p>
+          <h3 data-i18n="tpl_title">التمبلتات</h3>
+        </div>
+        <p class="muted section-sub" data-i18n="tpl_sub">ملفات وداشبوردات جاهزة توفّر عليك ساعات شغل.</p>
+      </div>
+      <div class="toolbar reveal">
+        <div class="filters" id="tplFilters"></div>
+        <div class="toolbar-right">
+          <input id="tplSearch" class="search" type="search" data-i18n-ph="search_ph" placeholder="دوّر على تمبلت…" />
+          <select id="tplSort" class="select">
+            <option value="new" data-i18n="sort_new">الأحدث</option>
+            <option value="popular" data-i18n="sort_popular">الأكثر مشاهدة</option>
+            <option value="free" data-i18n="sort_free">المجاني الأول</option>
+          </select>
+        </div>
+      </div>
+      <div id="tplGrid" class="tpl-grid"></div>
+      <p id="tplEmpty" class="empty hidden"></p>
+    </section>
+
+    <!-- About -->
+    <section id="about" class="section band">
+      <div class="wrap about reveal">
+        <div class="about-ava" id="aboutAva"></div>
+        <div>
+          <p class="kicker" data-i18n="about_kicker">المدرّب</p>
+          <h3 id="aboutName"></h3>
+          <p class="about-title" id="aboutTitle"></p>
+          <p id="aboutBio"></p>
+          <ul id="skills" class="skills"></ul>
+          <div id="aboutLinks" class="about-links"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="wrap section">
+      <div class="contact-card reveal">
+        <div>
+          <h3 data-i18n="contact_title">عايز تشترك، أو محتاج كورس خاص أو داشبورد لشركتك؟</h3>
+          <p data-i18n="contact_sub">ابعتلي طلبك وهيوصلني على واتساب فورًا وهرد عليك.</p>
+          <div id="socials" class="socials"></div>
+        </div>
+        <button class="btn light big" type="button" data-request="" data-i18n="cta_request">اطلب دلوقتي</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <span>© <span id="year"></span> <span id="footName"></span></span>
+  </footer>
+
+  <!-- Course page -->
+  <div class="modal hidden" id="courseModal" role="dialog" aria-modal="true">
+    <div class="modal-box player-box">
+      <div class="player-head">
+        <div class="player-title">
+          <span class="course-ico" id="pIcon"></span>
+          <div>
+            <h3 id="pTitle"></h3>
+            <div class="pbar"><div id="pBar"></div></div>
+            <small class="muted" id="pProgress"></small>
+          </div>
+        </div>
+        <div class="player-actions">
+          <span class="enrolled-tag hidden" id="pEnrolled" data-i18n="enrolled">✓ مشترك</span>
+          <button class="btn primary sm" type="button" id="pEnroll" data-i18n="subscribe">اشترك في الكورس</button>
+          <button class="icon-btn" type="button" id="pShare" title="share">🔗</button>
+          <button class="close static" type="button" data-close>×</button>
+        </div>
+      </div>
+      <div class="ctabs" id="cTabs">
+        <button type="button" data-ctab="overview" class="on" data-i18n="t_overview">نظرة عامة</button>
+        <button type="button" data-ctab="lessons" data-i18n="t_lessons">الدروس</button>
+        <button type="button" data-ctab="schedule" data-i18n="t_schedule">المواعيد</button>
+        <button type="button" data-ctab="templates" data-i18n="t_templates">التمبلتات</button>
+      </div>
+      <div class="cpane" data-cpane="overview" id="overviewPane"></div>
+      <div class="cpane player-body hidden" data-cpane="lessons">
+        <div class="player-main">
+          <div id="pStage" class="stage"></div>
+          <div class="lesson-info">
+            <h4 id="lTitle"></h4>
+            <p id="lDesc" class="item-desc"></p>
+            <div id="lFile"></div>
+            <div class="lesson-nav">
+              <button class="btn ghost sm" id="lPrev" type="button"></button>
+              <button class="btn ghost sm" id="lNext" type="button"></button>
+            </div>
+          </div>
+        </div>
+        <aside class="lessons">
+          <div class="lessons-head"><strong data-i18n="t_lessons">الدروس</strong><span id="lCount" class="muted"></span></div>
+          <ol id="lessonList"></ol>
+        </aside>
+      </div>
+      <div class="cpane pad hidden" data-cpane="schedule"><div id="courseSessions" class="session-list"></div></div>
+      <div class="cpane pad hidden" data-cpane="templates"><div id="courseTpls" class="tpl-grid"></div></div>
+    </div>
+  </div>
+
+  <!-- Template modal -->
+  <div class="modal hidden" id="tplModal" role="dialog" aria-modal="true">
+    <div class="modal-box wide">
+      <button class="close" type="button" data-close>×</button>
+      <div id="tplBody"></div>
+    </div>
+  </div>
+
+  <!-- Login -->
+  <div class="modal hidden" id="loginModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <button class="close" type="button" data-close>×</button>
+      <div class="login-head"><span class="logo big" id="loginLogo">AI</span><h3 data-i18n="login_title">دخول المشتركين</h3><p class="muted" data-i18n="login_sub">ادخل باليوزر والباسورد اللي وصلوك على واتساب.</p></div>
+      <form id="loginForm">
+        <label><span data-i18n="username">اسم المستخدم</span><input name="username" required autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false" /></label>
+        <label><span data-i18n="password">الباسورد</span>
+          <span class="pw-wrap"><input name="password" type="password" required autocomplete="current-password" dir="ltr" /><button type="button" class="pw-eye" data-eye>👁</button></span>
+        </label>
+        <button class="btn primary full" type="submit" data-i18n="login">دخول</button>
+        <p class="form-msg" id="loginMsg"></p>
+      </form>
+      <p class="login-foot"><span data-i18n="no_account">لسه مش مشترك؟</span> <button type="button" class="linkish" data-request="" data-i18n="ask_sub">اطلب اشتراك</button></p>
+    </div>
+  </div>
+
+  <!-- My account -->
+  <div class="modal hidden" id="meModal" role="dialog" aria-modal="true">
+    <div class="modal-box wide">
+      <button class="close" type="button" data-close>×</button>
+      <div class="me-head"><span class="me-ava big" id="meAvaBig"></span><div><h3 id="meTitle"></h3><small class="muted" id="meUser" dir="ltr"></small></div></div>
+      <h4 class="sub-h" data-i18n="my_courses">كورساتي</h4>
+      <div id="myCourses" class="my-courses"></div>
+      <h4 class="sub-h" data-i18n="my_sessions">محاضراتي القادمة</h4>
+      <div id="mySessions" class="session-list compact"></div>
+      <details class="pw-box">
+        <summary data-i18n="change_pw">تغيير الباسورد</summary>
+        <form id="pwForm">
+          <div class="row2">
+            <label><span data-i18n="cur_pw">الباسورد الحالي</span><input name="current_password" type="password" required autocomplete="current-password" dir="ltr" /></label>
+            <label><span data-i18n="new_pw">الباسورد الجديد (6 حروف على الأقل)</span><input name="new_password" type="password" required minlength="6" autocomplete="new-password" dir="ltr" /></label>
+          </div>
+          <button class="btn primary sm" type="submit" data-i18n="save">حفظ</button>
+          <p class="form-msg" id="pwMsg"></p>
+        </form>
+      </details>
+      <div class="item-actions"><button class="btn ghost" type="button" id="logoutBtn" data-i18n="logout">تسجيل خروج</button></div>
+    </div>
+  </div>
+
+  <!-- Request modal -->
+  <div class="modal hidden" id="reqModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <button class="close" type="button" data-close>×</button>
+      <h3 data-i18n="req_title">ابعت طلبك</h3>
+      <p class="req-for" id="reqFor"></p>
+      <form id="reqForm">
+        <input type="hidden" name="item_id" />
+        <input type="hidden" name="category_id" />
+        <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <label><span data-i18n="req_name">الاسم</span><input name="name" required maxlength="80" autocomplete="name" /></label>
+        <label><span data-i18n="req_phone">رقم الواتساب</span><input name="phone" required maxlength="30" inputmode="tel" placeholder="+2010… / +9665…" dir="ltr" autocomplete="tel" /></label>
+        <label><span data-i18n="req_msg">طلبك / رسالتك</span><textarea name="message" rows="3" maxlength="1000"></textarea></label>
+        <div class="quick" id="quickMsgs"></div>
+        <button class="btn primary full" type="submit" data-i18n="req_send">إرسال على واتساب</button>
+        <p class="form-msg" id="reqMsg"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Chatbot -->
+  <button id="chatFab" class="chat-fab" type="button" aria-label="chat"><span>💬</span><i class="ping"></i></button>
+  <div id="chatPanel" class="chat-panel hidden">
+    <div class="chat-head">
+      <div><strong data-i18n="chat_title">المساعد الذكي</strong><small data-i18n="chat_status">متاح دلوقتي</small></div>
+      <button class="close static sm" type="button" id="chatClose">×</button>
+    </div>
+    <div id="chatLog" class="chat-log"></div>
+    <div id="chatSuggest" class="chat-suggest"></div>
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" autocomplete="off" maxlength="1500" data-i18n-ph="chat_ph" placeholder="اسألني عن أي حاجة…" />
+      <button class="btn primary" type="submit" aria-label="send">➤</button>
+    </form>
+  </div>
+  <a id="waFab" class="wa-fab hidden" target="_blank" rel="noopener" aria-label="WhatsApp">📲</a>
+  <button id="toTop" class="to-top" type="button" aria-label="top">↑</button>
+  <div id="toast" class="toast"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
