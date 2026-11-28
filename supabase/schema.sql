@@ -144,3 +144,17 @@ alter table public.enrollments enable row level security;
 alter table public.progress enable row level security;
 alter table public.sessions enable row level security;
 insert into storage.buckets (id, name, public, file_size_limit) values ('private', 'private', false, 52428800) on conflict (id) do nothing;
+
+-- ===== Category tree (topics) =====
+create table if not exists public.topics (
+  id bigint generated always as identity primary key,
+  parent_id bigint references public.topics(id) on delete restrict,
+  name_ar text not null, name_en text, desc_ar text, desc_en text,
+  icon text default '📁', sort_order int not null default 0,
+  published boolean not null default true, created_at timestamptz not null default now(),
+  constraint topics_not_own_parent check (parent_id is null or parent_id <> id)
+);
+create index if not exists topics_parent_idx on public.topics (parent_id);
+alter table public.topics enable row level security;
+alter table public.categories add column if not exists topic_id bigint references public.topics(id) on delete set null;
+create index if not exists categories_topic_idx on public.categories (topic_id);

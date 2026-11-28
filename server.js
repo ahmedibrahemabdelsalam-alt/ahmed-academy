@@ -162,14 +162,16 @@ let raw = { at: 0, data: null };
 async function rawContent() {
   if (raw.data && Date.now() - raw.at < 30 * 1000) return raw.data;
   const since = new Date(Date.now() - 3 * 3600e3).toISOString();
-  const [settings, cats, items, sessions] = await Promise.all([
+  const [settings, cats, items, sessions, topics] = await Promise.all([
     supabase.from('settings').select('data').eq('id', 1).maybeSingle(),
     supabase.from('categories').select('*').eq('published', true).order('sort_order'),
     supabase.from('items').select('*').eq('published', true).order('sort_order').order('created_at'),
     supabase.from('sessions').select('*').eq('published', true).gte('starts_at', since).order('starts_at').limit(100),
+    supabase.from('topics').select('id,parent_id,name_ar,name_en,desc_ar,desc_en,icon,sort_order').eq('published', true).order('sort_order').order('id'),
   ]);
   const data = {
     profile: (settings.data && settings.data.data) || {},
+    topics: must(topics),
     categories: must(cats),
     items: must(items),
     sessions: must(sessions),
@@ -178,6 +180,20 @@ async function rawContent() {
   return data;
 }
 const bust = () => (raw.at = 0);
+
+// "Accounting › Level 1" style path for a topic id (guards against loops).
+function topicPath(topics, id, lang = 'en') {
+  const byId = new Map(topics.map((t) => [t.id, t]));
+  const out = [];
+  const seen = new Set();
+  let t = byId.get(id);
+  while (t && !seen.has(t.id)) {
+    seen.add(t.id);
+    out.unshift(lang === 'ar' ? t.name_ar : t.name_en || t.name_ar);
+    t = byId.get(t.parent_id);
+  }
+  return out.join(' › ');
+}
 
 function catVisible(c, st) {
   return c.visibility !== 'members' || (st && st.courses.has(c.id));
@@ -190,12 +206,13 @@ function canAccess(item, cat, st) {
 }
 
 async function contentFor(st) {
-  const { profile, categories, items, sessions } = await rawContent();
+  const { profile, topics, categories, items, sessions } = await rawContent();
   const cats = categories.filter((c) => catVisible(c, st));
   const byId = new Map(cats.map((c) => [c.id, c]));
   const { avatar_path, ...pub } = profile;
   return {
     profile: pub,
+    topics,
     categories: cats.map(({ cover_path, ...c }) => ({ ...c, enrolled: !!(st && st.courses.has(c.id)) })),
     items: items
       .filter((i) => !i.category_id || byId.has(i.category_id))
@@ -367,13 +384,13 @@ function fmtTimes(iso, zones) {
   return zones.map((z) => `${z.en}: ${new Date(iso).toLocaleString('en-GB', { timeZone: z.tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`).join(' | ');
 }
 async function chatContext() {
-  const { profile, categories, items, sessions } = await rawContent();
+  const { profile, topics, categories, items, sessions } = await rawContent();
   const pubCats = categories.filter((c) => c.visibility !== 'members');
   const zones = profile.timezones && profile.timezones.length ? profile.timezones : [{ tz: 'Africa/Cairo', en: 'Egypt' }, { tz: 'Asia/Riyadh', en: 'Saudi Arabia' }];
   const courseLines = pubCats.map((c) => {
     const ls = items.filter((i) => i.section === 'video' && i.category_id === c.id);
     const tp = items.filter((i) => i.section === 'template' && i.category_id === c.id);
-    return `- COURSE "${c.name_ar} / ${c.name_en}" | field: ${c.group_en || c.group_ar || '-'} | ${c.is_free ? 'FREE for everyone' : 'subscription required (price: ' + (c.price || 'ask') + ')'} | level: ${c.level_en || c.level_ar || '-'} | ${ls.length} lessons (${ls.filter((l) => l.is_free).length} free preview), ${tp.length} templates | ${(c.desc_en || c.desc_ar || '').slice(0, 250)}` +
+    return `- COURSE "${c.name_ar} / ${c.name_en}" | category: ${topicPath(topics, c.topic_id) || '-'} | ${c.is_free ? 'FREE for everyone' : 'subscription required (price: ' + (c.price || 'ask') + ')'} | level: ${c.level_en || c.level_ar || '-'} | ${ls.length} lessons (${ls.filter((l) => l.is_free).length} free preview), ${tp.length} templates | ${(c.desc_en || c.desc_ar || '').slice(0, 250)}` +
       (c.outcomes_en || c.outcomes_ar ? `\n    You will learn: ${(c.outcomes_en || c.outcomes_ar).split('\n').join('; ').slice(0, 300)}` : '') +
       (ls.length ? '\n' + ls.slice(0, 40).map((l, n) => `    ${n + 1}. ${l.title_ar || l.title_en}`).join('\n') : '');
   });
@@ -442,7 +459,7 @@ admin.post('/login', (req, res) => res.json({ ok: true }));
 
 admin.get('/data', async (req, res) => {
   try {
-    const [cats, items, reqs, students, enrollments, sessions, settings, progress] = await Promise.all([
+    const [cats, items, reqs, students, enrollments, sessions, settings, progress, topics] = await Promise.all([
       supabase.from('categories').select('*').order('sort_order'),
       supabase.from('items').select('*').order('sort_order').order('created_at'),
       supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(1000),
@@ -451,12 +468,80 @@ admin.get('/data', async (req, res) => {
       supabase.from('sessions').select('*').order('starts_at', { ascending: false }).limit(500),
       supabase.from('settings').select('data').eq('id', 1).maybeSingle(),
       supabase.from('progress').select('student_id,item_id'),
+      supabase.from('topics').select('*').order('sort_order').order('id'),
     ]);
     res.json({
+      topics: must(topics),
       categories: must(cats), items: must(items), requests: must(reqs), students: must(students),
       enrollments: must(enrollments), sessions: must(sessions), progress: must(progress),
       profile: (settings.data && settings.data.data) || {},
     });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ---- topics (category tree)
+function topicFields(b) {
+  return {
+    parent_id: Number(b.parent_id) || null,
+    name_ar: clip(b.name_ar, 120), name_en: clip(b.name_en, 120),
+    desc_ar: clip(b.desc_ar, 1000), desc_en: clip(b.desc_en, 1000),
+    icon: clip(b.icon, 8) || '📁',
+    sort_order: Number(b.sort_order) || 0,
+    published: b.published !== false && b.published !== 'false',
+  };
+}
+async function assertValidParent(id, parentId) {
+  if (!parentId) return;
+  const all = must(await supabase.from('topics').select('id,parent_id'));
+  const byId = new Map(all.map((t) => [t.id, t]));
+  if (!byId.has(parentId)) throw new Error('التصنيف الأب مش موجود');
+  // walk up from the new parent: hitting the topic itself means a loop
+  let cur = byId.get(parentId);
+  const seen = new Set();
+  while (cur && !seen.has(cur.id)) {
+    if (id && cur.id === id) throw new Error('مينفعش تحط التصنيف جوه نفسه أو جوه تصنيف تحته');
+    seen.add(cur.id);
+    cur = byId.get(cur.parent_id);
+  }
+}
+admin.post('/topics', async (req, res) => {
+  try {
+    const row = topicFields(req.body);
+    if (!row.name_ar) return res.status(400).json({ error: 'اكتب اسم التصنيف بالعربي' });
+    await assertValidParent(null, row.parent_id);
+    const data = must(await supabase.from('topics').insert(row).select().single());
+    bust();
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+admin.put('/topics/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const row = topicFields(req.body);
+    if (!row.name_ar) return res.status(400).json({ error: 'اكتب اسم التصنيف بالعربي' });
+    if (row.parent_id === id) throw new Error('مينفعش تحط التصنيف جوه نفسه');
+    await assertValidParent(id, row.parent_id);
+    const data = must(await supabase.from('topics').update(row).eq('id', id).select().single());
+    bust();
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+// Deleting a topic moves its sub-topics and courses up one level, so nothing is lost.
+admin.delete('/topics/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const t = must(await supabase.from('topics').select('id,parent_id').eq('id', id).single());
+    must(await supabase.from('topics').update({ parent_id: t.parent_id }).eq('parent_id', id));
+    must(await supabase.from('categories').update({ topic_id: t.parent_id }).eq('topic_id', id));
+    must(await supabase.from('topics').delete().eq('id', id));
+    bust();
+    res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -469,7 +554,7 @@ function catFields(b) {
     name_ar: clip(b.name_ar, 120), name_en: clip(b.name_en, 120),
     desc_ar: clip(b.desc_ar, 3000), desc_en: clip(b.desc_en, 3000),
     outcomes_ar: clip(b.outcomes_ar, 3000), outcomes_en: clip(b.outcomes_en, 3000),
-    group_ar: clip(b.group_ar, 80), group_en: clip(b.group_en, 80),
+    topic_id: Number(b.topic_id) || null,
     icon: clip(b.icon, 8) || '📘', color: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#107c41',
     price: clip(b.price, 60), level_ar: clip(b.level_ar, 60), level_en: clip(b.level_en, 60),
     sort_order: Number(b.sort_order) || 0,

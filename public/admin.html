@@ -52,6 +52,19 @@
     .when { font-size: 13px; line-height: 1.6; }
     .when b { color: var(--muted); }
     .past { opacity: .55; }
+    .tree ul { list-style: none; margin: 0; padding-inline-start: 28px; border-inline-start: 2px dashed var(--line); margin-inline-start: 12px; }
+    .tree > ul { padding-inline-start: 0; border: 0; }
+    .tree li { margin: 4px 0; }
+    .tnode { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+    .tnode.topic { font-weight: 800; }
+    .tnode.tcourse { background: var(--surface); font-weight: 700; border-style: dashed; }
+    .tnode .tname { flex: 1; min-width: 160px; }
+    .tnode .tname small { color: var(--muted); font-weight: 600; margin-inline-start: 6px; }
+    .tnode.off { opacity: .55; }
+    .ttoggle { border: 0; background: var(--surface-2); color: var(--text); width: 26px; height: 26px; border-radius: 8px; cursor: pointer; font-size: 12px; flex: none; }
+    .ttoggle.leaf { visibility: hidden; }
+    .tree li.closed > ul { display: none; }
+    .tree .actions .btn { padding: 4px 10px; font-size: 13px; }
     @media (max-width: 760px) { .row2, .row3, .row4, .tz-row { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -77,6 +90,7 @@
       <div class="status" id="status"></div>
       <div class="tabs" id="tabs">
         <button class="chip active" data-tab="dash">📊 الملخص</button>
+        <button class="chip" data-tab="topics">🌳 التصنيفات</button>
         <button class="chip" data-tab="courses">🎓 الكورسات</button>
         <button class="chip" data-tab="video">🎬 الدروس</button>
         <button class="chip" data-tab="template">🧩 التمبلتات</button>
@@ -95,6 +109,41 @@
         </div>
       </section>
 
+      <!-- topics tree -->
+      <section data-pane="topics" class="hidden">
+        <div class="panel">
+          <h3 id="tpFormTitle">➕ تصنيف جديد</h3>
+          <p class="hint" style="margin-top:-6px">رتّب الكورسات في شجرة بأي عدد مستويات. مثال: المحاسبة ← المحاسبة 1 ← كورس القيود. أي تصنيف ممكن يبقى جواه تصنيفات فرعية وكورسات مع بعض.</p>
+          <form id="tpForm">
+            <input type="hidden" name="id" />
+            <div class="row4">
+              <label>اسم التصنيف بالعربي<input name="name_ar" required placeholder="المحاسبة / المستوى الأول / دوال Excel" /></label>
+              <label>Name (English)<input name="name_en" dir="ltr" placeholder="Accounting" /></label>
+              <label>تحت أنهي تصنيف؟<select name="parent_id" id="tpParent"></select><div class="hint">اختار "تصنيف رئيسي" لو هو أول مستوى</div></label>
+              <label>الأيقونة (إيموجي)<input name="icon" maxlength="8" placeholder="📁" /></label>
+            </div>
+            <div class="row3">
+              <label>وصف مختصر بالعربي (اختياري)<input name="desc_ar" /></label>
+              <label>Short description (English)<input name="desc_en" dir="ltr" /></label>
+              <label>الترتيب<input name="sort_order" type="number" value="0" /><div class="hint">الأصغر الأول</div></label>
+            </div>
+            <label class="check"><input type="checkbox" name="published" checked /> ظاهر في الموقع</label>
+            <div class="actions" style="margin-top:12px">
+              <button class="btn primary" type="submit">حفظ التصنيف</button>
+              <button class="btn ghost hidden" type="button" id="tpCancel">إلغاء التعديل</button>
+            </div>
+            <p class="form-msg" id="tpMsg"></p>
+          </form>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <h3 style="margin:0">🌳 شجرة التصنيفات والكورسات</h3>
+            <div class="actions"><button class="btn ghost sm" type="button" id="tpExpand">فتح الكل</button><button class="btn ghost sm" type="button" id="tpCollapse">قفل الكل</button></div>
+          </div>
+          <div id="tpTree" class="tree"></div>
+        </div>
+      </section>
+
       <!-- courses -->
       <section data-pane="courses" class="hidden">
         <div class="panel">
@@ -104,14 +153,13 @@
             <div class="row2">
               <label>اسم الكورس بالعربي<input name="name_ar" required placeholder="مثال: كورس المحاسبة المالية" /></label>
               <label>Course name (English)<input name="name_en" dir="ltr" required placeholder="Financial Accounting" /></label>
-              <label>المجال بالعربي<input name="group_ar" list="groupsAr" placeholder="البيانات والتحليل / المحاسبة / اللغات" /></label>
-              <label>Field (English)<input name="group_en" list="groupsEn" dir="ltr" placeholder="Accounting / Languages" /></label>
+              <label>التصنيف (مكانه في الشجرة)<select name="topic_id" id="catTopic"></select><div class="hint">مش لاقي التصنيف؟ <a href="#" id="goTopics">اعمله من تاب 🌳 التصنيفات</a></div></label>
+              <div></div>
               <label>الوصف بالعربي<textarea name="desc_ar" rows="3"></textarea></label>
               <label>Description (English)<textarea name="desc_en" rows="3" dir="ltr"></textarea></label>
               <label>هتتعلّم إيه (كل نقطة في سطر)<textarea name="outcomes_ar" rows="4"></textarea></label>
               <label>What you'll learn (one per line)<textarea name="outcomes_en" rows="4" dir="ltr"></textarea></label>
             </div>
-            <datalist id="groupsAr"></datalist><datalist id="groupsEn"></datalist>
             <div class="row4">
               <label>الأيقونة (إيموجي)<input name="icon" maxlength="8" placeholder="📊" /></label>
               <label>اللون<input name="color" type="color" value="#107c41" /></label>

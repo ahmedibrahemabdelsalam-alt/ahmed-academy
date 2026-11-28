@@ -16,7 +16,7 @@
 
   let pwd = '';
   try { pwd = sessionStorage.getItem('adminPwd') || ''; } catch {}
-  let D = { categories: [], items: [], requests: [], students: [], enrollments: [], sessions: [], progress: [], profile: {} };
+  let D = { topics: [], categories: [], items: [], requests: [], students: [], enrollments: [], sessions: [], progress: [], profile: {} };
   let section = 'video';
 
   async function api(path, opts = {}) {
@@ -32,6 +32,46 @@
   const setMsg = (el, text, ok) => { el.textContent = text; el.className = 'form-msg ' + (ok ? 'ok' : 'err'); };
   const cat = (id) => D.categories.find((x) => x.id === id);
   const catName = (id) => { const c = cat(id); return c ? `${c.icon || ''} ${c.name_ar}` : '—'; };
+
+  // ---------- topic tree helpers ----------
+  const topic = (id) => D.topics.find((t) => t.id === id);
+  const childTopics = (pid) => D.topics.filter((t) => (t.parent_id || null) === (pid || null))
+    .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+  function topicPath(id) {
+    const out = [], seen = new Set();
+    let t = topic(id);
+    while (t && !seen.has(t.id)) { seen.add(t.id); out.unshift(t.name_ar); t = topic(t.parent_id); }
+    return out.join(' › ');
+  }
+  function topicDescendants(id) {
+    const out = new Set([id]);
+    let grew = true;
+    while (grew) { grew = false; D.topics.forEach((t) => { if (out.has(t.parent_id) && !out.has(t.id)) { out.add(t.id); grew = true; } }); }
+    return out;
+  }
+  // indented <option>s for every topic, skipping `exclude` and everything under it
+  function topicOptions(exclude) {
+    const banned = exclude ? topicDescendants(exclude) : new Set();
+    const out = [];
+    const walk = (pid, depth) => childTopics(pid).forEach((t) => {
+      if (banned.has(t.id)) return;
+      out.push(`<option value="${t.id}">${'\u00a0\u00a0\u00a0'.repeat(depth)}${depth ? '└ ' : ''}${esc(t.icon || '📁')} ${esc(t.name_ar)}</option>`);
+      walk(t.id, depth + 1);
+    });
+    walk(null, 0);
+    return out.join('');
+  }
+  // course <option>s grouped under their topic path
+  function courseOptions() {
+    const groups = new Map();
+    D.categories.forEach((c) => {
+      const key = c.topic_id && topic(c.topic_id) ? topicPath(c.topic_id) : 'بدون تصنيف';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(`<option value="${c.id}">${esc(c.icon)} ${esc(c.name_ar)}</option>`);
+    });
+    return [...groups.entries()].sort((a, b) => (a[0] === 'بدون تصنيف') - (b[0] === 'بدون تصنيف') || a[0].localeCompare(b[0], 'ar'))
+      .map(([k, v]) => `<optgroup label="${esc(k)}">${v.join('')}</optgroup>`).join('');
+  }
   const zones = () => (D.profile.timezones && D.profile.timezones.length ? D.profile.timezones : DEFAULT_ZONES);
   const fmtIn = (iso, tz, o = {}) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { timeZone: tz, ...o });
   const fmtShort = (iso) => (iso ? new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Cairo' }) : '—');
@@ -92,7 +132,7 @@
     renderAll();
   }
   function renderAll() {
-    renderDash(); renderCats(); fillSelects(); renderItems(); renderSessions(); renderStudents(); renderRequests(); fillSettings();
+    renderDash(); renderTopics(); renderCats(); fillSelects(); renderItems(); renderSessions(); renderStudents(); renderRequests(); fillSettings();
   }
 
   // ---------- tabs ----------
@@ -128,17 +168,121 @@
       : '<tr><td class="muted">لسه مفيش محتوى.</td></tr>';
   }
 
+  // ---------- topics (tree) ----------
+  const openNodes = new Set();
+  let treeInit = false;
+  function renderTopics() {
+    const ps = $('#tpParent');
+    const keep = ps.value;
+    const editing = Number($('#tpForm').id.value) || null;
+    ps.innerHTML = '<option value="">🌳 تصنيف رئيسي (أول مستوى)</option>' + topicOptions(editing);
+    ps.value = keep;
+    if (!treeInit) { D.topics.forEach((t) => openNodes.add(t.id)); treeInit = true; }
+    const courseCount = (tid) => { const ids = topicDescendants(tid); return D.categories.filter((c) => ids.has(c.topic_id)).length; };
+    const courseLi = (c) => `<li><div class="tnode tcourse ${c.published ? '' : 'off'}"><span class="ttoggle leaf"></span>
+        <span class="tname">${esc(c.icon)} ${esc(c.name_ar)} <small>${c.is_free ? '🎁 مجاني' : '🔒 بالاشتراك'} · ${D.items.filter((i) => i.section === 'video' && i.category_id === c.id).length} درس</small></span>
+        <span class="actions"><button class="btn ghost" type="button" data-tc-edit="${c.id}">تعديل الكورس</button></span></div></li>`;
+    const walk = (pid) => {
+      const kids = childTopics(pid);
+      const courses = pid ? D.categories.filter((c) => c.topic_id === pid).sort((a, b) => a.sort_order - b.sort_order) : [];
+      if (!kids.length && !courses.length) return '';
+      return '<ul>' + kids.map((t) => {
+        const inner = walk(t.id);
+        return `<li class="${openNodes.has(t.id) ? '' : 'closed'}" data-node="${t.id}">
+          <div class="tnode topic ${t.published ? '' : 'off'}">
+            <button type="button" class="ttoggle ${inner ? '' : 'leaf'}" data-toggle="${t.id}">${openNodes.has(t.id) ? '▼' : '◀'}</button>
+            <span class="tname">${esc(t.icon || '📁')} ${esc(t.name_ar)}${t.name_en ? ` <small dir="ltr">${esc(t.name_en)}</small>` : ''} <small>${courseCount(t.id)} كورس</small>${t.published ? '' : ' <span class="tag">مخفي</span>'}</span>
+            <span class="actions">
+              <button class="btn ghost" type="button" data-t-sub="${t.id}">➕ تصنيف فرعي</button>
+              <button class="btn ghost" type="button" data-t-course="${t.id}">➕ كورس هنا</button>
+              <button class="btn ghost" type="button" data-t-edit="${t.id}">تعديل</button>
+              <button class="btn danger" type="button" data-t-del="${t.id}">حذف</button>
+            </span>
+          </div>${inner}</li>`;
+      }).join('') + courses.map(courseLi).join('') + '</ul>';
+    };
+    const loose = D.categories.filter((c) => !c.topic_id || !topic(c.topic_id));
+    $('#tpTree').innerHTML = (walk(null) || '<p class="muted">لسه مفيش تصنيفات — ابدأ بتصنيف رئيسي من فوق.</p>') +
+      (loose.length ? `<h4 style="margin:18px 0 6px">📦 كورسات من غير تصنيف</h4><ul style="list-style:none;padding:0">${loose.map(courseLi).join('')}</ul>` : '');
+  }
+  function resetTpForm() {
+    const f = $('#tpForm');
+    f.reset(); f.id.value = ''; f.published.checked = true;
+    $('#tpFormTitle').textContent = '➕ تصنيف جديد';
+    $('#tpCancel').classList.add('hidden');
+    renderTopics();
+  }
+  $('#tpCancel').addEventListener('click', resetTpForm);
+  $('#tpExpand').addEventListener('click', () => { D.topics.forEach((t) => openNodes.add(t.id)); renderTopics(); });
+  $('#tpCollapse').addEventListener('click', () => { openNodes.clear(); renderTopics(); });
+  $('#tpTree').addEventListener('click', async (e) => {
+    const g = (k) => { const b = e.target.closest(`[data-${k}]`); return b ? Number(b.getAttribute(`data-${k}`)) : null; };
+    const tog = g('toggle'), sub = g('t-sub'), addC = g('t-course'), ed = g('t-edit'), del = g('t-del'), ce = g('tc-edit');
+    if (tog) { openNodes.has(tog) ? openNodes.delete(tog) : openNodes.add(tog); renderTopics(); }
+    if (sub) {
+      resetTpForm();
+      $('#tpForm').parent_id.value = sub;
+      $('#tpFormTitle').textContent = '➕ تصنيف فرعي تحت: ' + topicPath(sub);
+      $('#tpForm').scrollIntoView({ behavior: 'smooth' });
+      setTimeout(() => $('#tpForm').name_ar.focus(), 300);
+    }
+    if (addC) {
+      goTab('courses');
+      resetCatForm();
+      $('#catForm').topic_id.value = addC;
+      $('#catFormTitle').textContent = '➕ كورس جديد في: ' + topicPath(addC);
+      setTimeout(() => $('#catForm').name_ar.focus(), 300);
+    }
+    if (ce) { goTab('courses'); $(`#catBody [data-cedit="${ce}"]`).click(); }
+    if (ed) {
+      const t = topic(ed);
+      const f = $('#tpForm');
+      f.id.value = t.id;
+      renderTopics(); // rebuild parent list without itself / its children
+      ['name_ar', 'name_en', 'desc_ar', 'desc_en', 'icon', 'sort_order'].forEach((k) => (f[k].value = t[k] ?? ''));
+      f.parent_id.value = t.parent_id || '';
+      f.published.checked = !!t.published;
+      $('#tpFormTitle').textContent = '✏️ تعديل: ' + topicPath(t.id);
+      $('#tpCancel').classList.remove('hidden');
+      f.scrollIntoView({ behavior: 'smooth' });
+    }
+    if (del) {
+      const t = topic(del);
+      const up = t.parent_id ? topicPath(t.parent_id) : 'أول مستوى';
+      if (!confirm(`حذف تصنيف "${t.name_ar}"؟\nالتصنيفات الفرعية والكورسات اللي جواه مش هتتمسح — هتطلع مستوى لفوق (${up}).`)) return;
+      try { await api('/topics/' + t.id, { method: 'DELETE' }); await reload(); } catch (err) { alert(err.message); }
+    }
+  });
+  $('#tpForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const body = {
+      name_ar: f.name_ar.value, name_en: f.name_en.value, desc_ar: f.desc_ar.value, desc_en: f.desc_en.value,
+      icon: f.icon.value, sort_order: f.sort_order.value, parent_id: f.parent_id.value || null, published: f.published.checked,
+    };
+    const id = f.id.value;
+    try {
+      const saved = await api(id ? '/topics/' + id : '/topics', { method: id ? 'PUT' : 'POST', json: body });
+      if (saved.parent_id) openNodes.add(saved.parent_id);
+      openNodes.add(saved.id);
+      f.id.value = '';
+      await reload();
+      resetTpForm();
+      setMsg($('#tpMsg'), 'اتحفظ ✅', true);
+    } catch (err) { setMsg($('#tpMsg'), err.message); }
+  });
+
   // ---------- courses ----------
   function renderCats() {
-    const ga = [...new Set(D.categories.map((c) => c.group_ar).filter(Boolean))];
-    const ge = [...new Set(D.categories.map((c) => c.group_en).filter(Boolean))];
-    $('#groupsAr').innerHTML = ga.map((g) => `<option value="${esc(g)}">`).join('');
-    $('#groupsEn').innerHTML = ge.map((g) => `<option value="${esc(g)}">`).join('');
+    const sel = $('#catTopic');
+    const keepT = sel.value;
+    sel.innerHTML = '<option value="">— بدون تصنيف —</option>' + topicOptions();
+    sel.value = keepT;
     $('#catBody').innerHTML = D.categories.map((c) => {
       const v = D.items.filter((i) => i.section === 'video' && i.category_id === c.id).length;
       return `<tr>
         <td><span class="mini" style="background:${esc(c.color)};font-size:22px">${c.cover_url ? `<img class="mini" src="${esc(c.cover_url)}">` : esc(c.icon)}</span></td>
-        <td><strong>${esc(c.name_ar)}</strong><div class="hint">${esc(c.group_ar || '')} · /${esc(c.slug)}</div></td>
+        <td><strong>${esc(c.name_ar)}</strong><div class="hint">🌳 ${esc(topicPath(c.topic_id) || 'بدون تصنيف')} · /${esc(c.slug)}</div></td>
         <td>${c.is_free ? '<span class="tag ok">🎁 مجاني</span>' : '<span class="tag gold">🔒 بالاشتراك</span>'}${c.visibility === 'members' ? '<span class="tag">👥 مخفي</span>' : ''}</td>
         <td>${v}</td><td>${activeEnrollments(c.id).length}</td><td>${esc(c.price || '—')}</td>
         <td><span class="tag ${c.published ? 'ok' : ''}">${c.published ? 'منشور' : 'مخفي'}</span></td>
@@ -153,14 +297,16 @@
     $('#curCover').innerHTML = '';
   }
   $('#catCancel').addEventListener('click', resetCatForm);
+  $('#goTopics').addEventListener('click', (e) => { e.preventDefault(); goTab('topics'); });
   $('#catBody').addEventListener('click', async (e) => {
     const ed = e.target.closest('[data-cedit]');
     const del = e.target.closest('[data-cdel]');
     if (ed) {
       const c = D.categories.find((x) => String(x.id) === ed.dataset.cedit);
       const f = $('#catForm');
-      ['id', 'name_ar', 'name_en', 'desc_ar', 'desc_en', 'outcomes_ar', 'outcomes_en', 'group_ar', 'group_en', 'icon', 'price', 'sort_order', 'level_ar', 'level_en', 'slug', 'visibility'].forEach((k) => (f[k].value = c[k] ?? ''));
+      ['id', 'name_ar', 'name_en', 'desc_ar', 'desc_en', 'outcomes_ar', 'outcomes_en', 'icon', 'price', 'sort_order', 'level_ar', 'level_en', 'slug', 'visibility'].forEach((k) => (f[k].value = c[k] ?? ''));
       f.color.value = c.color || '#107c41';
+      f.topic_id.value = c.topic_id || '';
       f.published.checked = !!c.published;
       f.is_free.checked = !!c.is_free;
       $('#catFormTitle').textContent = '✏️ تعديل: ' + c.name_ar;
@@ -194,7 +340,7 @@
 
   // ---------- lessons & templates ----------
   function fillSelects() {
-    const opts = D.categories.map((c) => `<option value="${c.id}">${esc(c.icon)} ${esc(c.name_ar)}</option>`).join('');
+    const opts = courseOptions();
     const keep = (sel, extra) => { const el = $(sel); const v = el.value; el.innerHTML = extra[0] + opts + (extra[1] || ''); el.value = v; if (el.selectedIndex < 0) el.selectedIndex = 0; };
     keep('#catSelect', ['', '<option value="">— بدون كورس —</option>']);
     keep('#listCat', ['<option value="">كل الكورسات</option>']);

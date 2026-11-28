@@ -8,7 +8,7 @@
       courses_kicker: 'تعلّم خطوة بخطوة', courses_title: 'الكورسات',
       courses_sub: 'الكورسات المجانية مفتوحة للكل، والكورسات المقفولة بتتفتح للمشتركين بعد تسجيل الدخول.',
       course_search: 'دوّر على كورس…', af_all: 'كل الكورسات', af_free: 'المجانية', af_paid: 'بالاشتراك', af_mine: 'كورساتي',
-      course_none: 'مفيش كورسات بالفلتر ده.', all: 'الكل', other_group: 'كورسات تانية',
+      course_none: 'مفيش كورسات بالفلتر ده.', all: 'الكل', other_group: 'كورسات تانية', all_courses: 'كل الكورسات', n_courses: (n) => `${n} كورس`, share_topic: 'انسخ لينك القسم ده', sections: 'الأقسام', back: 'رجوع', n_sub: (n) => `${n} قسم فرعي`, all_courses_t: 'كل الكورسات', courses_in: (n) => `كورسات ${n}`, search_res: 'نتايج البحث', empty_topic: 'الكورسات هتنزل هنا قريب 👀', pick_section: 'اختار القسم اللي يهمك',
       sched_kicker: 'محاضرات لايف', sched_title: 'المواعيد القادمة',
       sched_sub: (z) => `كل المواعيد ظاهرة بتوقيت ${z}${''}، وكمان بتوقيتك.`,
       sched_empty: 'مفيش محاضرات متحددة دلوقتي — تابع الصفحة أو اسأل المساعد.',
@@ -60,7 +60,7 @@
       courses_kicker: 'Learn step by step', courses_title: 'Courses',
       courses_sub: 'Free courses are open to everyone; locked courses open for subscribers after logging in.',
       course_search: 'Search courses…', af_all: 'All courses', af_free: 'Free', af_paid: 'Subscription', af_mine: 'My courses',
-      course_none: 'No courses match this filter.', all: 'All', other_group: 'Other courses',
+      course_none: 'No courses match this filter.', all: 'All', other_group: 'Other courses', all_courses: 'All courses', n_courses: (n) => `${n} courses`, share_topic: 'Copy link to this section', sections: 'Sections', back: 'Back', n_sub: (n) => `${n} sub-sections`, all_courses_t: 'All courses', courses_in: (n) => `${n} courses`, search_res: 'Search results', empty_topic: 'Courses are coming here soon 👀', pick_section: 'Pick the section you want',
       sched_kicker: 'Live sessions', sched_title: 'Upcoming schedule',
       sched_sub: (z) => `All times are shown in ${z}, and in your own time zone.`,
       sched_empty: 'No sessions scheduled right now — check back soon or ask the assistant.',
@@ -130,11 +130,11 @@
   const locale = () => (lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB');
   const myTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return 'UTC'; } })();
 
-  let profile = {}, cats = [], items = [], sessions = [];
+  let profile = {}, cats = [], items = [], sessions = [], topics = [];
   let me = null;
   let watched = new Set(store.get('watched', []));
   const viewed = new Set();
-  let groupFilter = 'all', accessFilter = 'all', courseQuery = '';
+  let topicSel = null, accessFilter = 'all', courseQuery = '';
   let tplFilter = 'all', tplQuery = '', tplSort = 'new';
 
   const zones = () => (profile.timezones && profile.timezones.length ? profile.timezones : DEFAULT_ZONES);
@@ -311,7 +311,7 @@
     document.title = site;
     $('#heroEyebrow').textContent = t('hello', name);
     $('#heroBio').textContent = L(profile, 'bio') || L(profile, 'title');
-    const av = safeUrl(profile.avatar_url);
+    const av = safeUrl(profile.avatar_url) || '/ahmed.jpg';
     const avHtml = av ? `<img src="${esc(av)}" alt="${esc(name)}">` : `<span>${esc(initials())}</span>`;
     $('#avatar').innerHTML = avHtml;
     $('#aboutAva').innerHTML = avHtml;
@@ -384,30 +384,105 @@
   }
 
   // ======================= courses =======================
-  function groupsList() {
-    const map = new Map();
-    cats.forEach((c) => {
-      const key = c.group_en || c.group_ar || '';
-      if (!map.has(key)) map.set(key, { key, label: L(c, 'group') || t('other_group'), n: 0 });
-      map.get(key).n++;
-    });
-    return [...map.values()];
+  // ---------- topic tree ----------
+  const tById = (id) => topics.find((x) => x.id === id);
+  const tChildren = (pid) => topics.filter((x) => (x.parent_id || null) === (pid || null))
+    .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+  function tDesc(id) {
+    const out = new Set([id]);
+    let grew = true;
+    while (grew) { grew = false; topics.forEach((x) => { if (out.has(x.parent_id) && !out.has(x.id)) { out.add(x.id); grew = true; } }); }
+    return out;
   }
+  function tPath(id) {
+    const out = [], seen = new Set();
+    let x = tById(id);
+    while (x && !seen.has(x.id)) { seen.add(x.id); out.unshift(x); x = tById(x.parent_id); }
+    return out;
+  }
+  const inTopic = (c, id) => !id || tDesc(id).has(c.topic_id);
+  const tCount = (id) => cats.filter((c) => inTopic(c, id)).length;
+  const pathLabel = (c) => tPath(c.topic_id).slice(-2).map((x) => L(x, 'name')).join(' › ');
+  const PALETTE = ['#f07c2b', '#8e5cf6', '#e8506d', '#1f9bd7', '#19a35a', '#d29b00', '#0f6cbd', '#d9467a'];
+  function tColor(x) {
+    if (!x) return 'var(--accent)';
+    if (/^#[0-9a-f]{6}$/i.test(x.color || '')) return x.color;
+    const sib = tChildren(x.parent_id);
+    const i = Math.max(0, sib.findIndex((y) => y.id === x.id));
+    const depth = tPath(x.id).length - 1;
+    return PALETTE[(i + depth * 3) % PALETTE.length];
+  }
+  const tGo = (id) => { location.hash = id ? 'topic/' + id : 'courses'; };
+
+  function pillList(list) {
+    return `<div class="tlist">` + list.map((x, n) => {
+      const cc = tCount(x.id);
+      const subs = tChildren(x.id).length;
+      const meta = [cc ? t('n_courses', cc) : t('soon'), subs ? t('n_sub', subs) : ''].filter(Boolean).join(' · ');
+      return `<button type="button" class="tpill reveal" style="--tc:${esc(tColor(x))};--d:${n * 60}ms" data-t="${x.id}">
+        <span class="tdot" aria-hidden="true"></span>
+        <span class="tico">${esc(x.icon || '📁')}</span>
+        <span class="tbody"><b>${esc(L(x, 'name'))}</b><small>${esc(meta)}</small></span>
+      </button>`;
+    }).join('') + `</div>`;
+  }
+
   function renderGroupFilters() {
-    const gs = groupsList();
-    $('#groupFilters').innerHTML = gs.length > 1
-      ? `<button class="chip ${groupFilter === 'all' ? 'active' : ''}" data-g="all">${t('all')}<small>${cats.length}</small></button>` +
-        gs.map((g) => `<button class="chip ${groupFilter === g.key ? 'active' : ''}" data-g="${esc(g.key)}">${esc(g.label)}<small>${g.n}</small></button>`).join('')
-      : '';
+    if (topicSel && !tById(topicSel)) topicSel = null;
+    const box = $('#topicView');
+    const searching = !!courseQuery;
+    let html = '';
+    if (topicSel) {
+      const sel = tById(topicSel);
+      const path = tPath(topicSel);
+      html += `<div class="topic-head" style="--tc:${esc(tColor(sel))}">
+        <div class="th-top">
+          <button type="button" class="th-back" data-t="${sel.parent_id || ''}">${lang === 'ar' ? '→' : '←'} ${t('back')}</button>
+          <div class="crumbs"><button type="button" data-t="">🏠 ${t('all_courses')}</button>` +
+            path.map((x) => `<span class="sep">›</span><button type="button" data-t="${x.id}" class="${x.id === topicSel ? 'on' : ''}">${esc(L(x, 'name'))}</button>`).join('') +
+          `</div>
+          <button type="button" class="crumb-share" data-tshare title="${esc(t('share_topic'))}">🔗</button>
+        </div>
+        <div class="th-main"><span class="tico big">${esc(sel.icon || '📁')}</span>
+          <div><h3>${esc(L(sel, 'name'))}</h3>${L(sel, 'desc') ? `<p>${esc(L(sel, 'desc'))}</p>` : ''}
+          <small>${t('n_courses', tCount(sel.id))}${tChildren(sel.id).length ? ' · ' + t('n_sub', tChildren(sel.id).length) : ''}</small></div></div>
+      </div>`;
+    }
+    const kids = tChildren(topicSel);
+    if (kids.length && !searching) {
+      html += `<h4 class="tlist-title">${topicSel ? t('sections') : t('pick_section')}</h4>` + pillList(kids);
+    }
+    box.innerHTML = html;
     $('#accessFilter').querySelector('[value=mine]').hidden = !me;
+    observeReveal();
+  }
+  // which courses the grid shows, and its title
+  function gridScope() {
+    if (courseQuery) return { title: t('search_res'), match: (c) => inTopic(c, topicSel) };
+    if (!topicSel) return { title: t('all_courses_t'), match: () => true };
+    const sel = tById(topicSel);
+    const hasKids = tChildren(topicSel).length > 0;
+    return { title: t('courses_in', L(sel, 'name')), match: (c) => (hasKids ? c.topic_id === topicSel : inTopic(c, topicSel)), hideIfEmpty: hasKids };
+  }
+  function selectTopic(id, scroll) {
+    topicSel = id || null;
+    renderGroupFilters();
+    renderCourses();
+    if (scroll) document.getElementById('courses').scrollIntoView({ behavior: 'smooth' });
   }
   function renderCourses() {
     const q = courseQuery.toLowerCase();
+    const scope = gridScope();
     const list = cats.filter((c) =>
-      (groupFilter === 'all' || (c.group_en || c.group_ar || '') === groupFilter) &&
+      scope.match(c) &&
       (accessFilter === 'all' || (accessFilter === 'free' && c.is_free) || (accessFilter === 'paid' && !c.is_free) || (accessFilter === 'mine' && c.enrolled)) &&
-      (!q || [c.name_ar, c.name_en, c.desc_ar, c.desc_en, c.group_ar, c.group_en].join(' ').toLowerCase().includes(q)));
-    $('#courseEmpty').classList.toggle('hidden', list.length > 0);
+      (!q || [c.name_ar, c.name_en, c.desc_ar, c.desc_en, ...tPath(c.topic_id).flatMap((x) => [x.name_ar, x.name_en])].join(' ').toLowerCase().includes(q)));
+    $('#gridTitle').textContent = scope.title;
+    const hideAll = !!(scope.hideIfEmpty && !list.length && accessFilter === 'all');
+    $('#courseToolbar').classList.toggle('hidden', hideAll && !topicSel);
+    $('#gridTitle').classList.toggle('hidden', hideAll);
+    $('#courseEmpty').textContent = topicSel && !courseQuery && !tCount(topicSel) ? t('empty_topic') : t('course_none');
+    $('#courseEmpty').classList.toggle('hidden', list.length > 0 || hideAll);
     $('#courseGrid').innerHTML = list.map((c) => {
       const ls = lessonsOf(c.id);
       const free = ls.filter((l) => l.is_free).length;
@@ -424,7 +499,7 @@
           ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : `<span class="big-ico">${esc(c.icon || '📘')}</span>`}
         </div>
         <div class="course-body">
-          ${L(c, 'group') ? `<span class="cgroup">${esc(L(c, 'group'))}</span>` : ''}
+          ${pathLabel(c) ? `<span class="cgroup">${esc(pathLabel(c))}</span>` : ''}
           <h4>${esc(L(c, 'name'))}</h4>
           <p>${esc(L(c, 'desc'))}</p>
           <div class="course-meta">
@@ -443,14 +518,18 @@
     }).join('');
     observeReveal();
   }
-  $('#groupFilters').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-g]');
-    if (!b) return;
-    groupFilter = b.dataset.g;
-    renderGroupFilters();
-    renderCourses();
+  $('#topicView').addEventListener('click', (e) => {
+    if (e.target.closest('[data-tshare]')) return share(location.origin + location.pathname + '#topic/' + topicSel);
+    const b = e.target.closest('[data-t]');
+    if (b) tGo(Number(b.dataset.t) || null);
   });
-  $('#courseSearch').addEventListener('input', (e) => { courseQuery = e.target.value.trim(); renderCourses(); });
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-goto-topic]');
+    if (!g) return;
+    $$('.modal').forEach((m) => !m.classList.contains('hidden') && closeModal(m));
+    tGo(Number(g.dataset.gotoTopic));
+  });
+  $('#courseSearch').addEventListener('input', (e) => { courseQuery = e.target.value.trim(); renderGroupFilters(); renderCourses(); });
   $('#accessFilter').addEventListener('change', (e) => { accessFilter = e.target.value; renderCourses(); });
   $('#courseGrid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-course]');
@@ -541,7 +620,7 @@
       </div>
       <div class="ov-body">
         <div class="ov-main">
-          ${L(c, 'group') ? `<span class="cgroup">${esc(L(c, 'group'))}</span>` : ''}
+          ${c.topic_id && tPath(c.topic_id).length ? `<div class="ov-path">${tPath(c.topic_id).map((x) => `<button type="button" data-goto-topic="${x.id}">${esc(x.icon || '📁')} ${esc(L(x, 'name'))}</button>`).join('<span>›</span>')}</div>` : ''}
           <p class="ov-desc">${esc(L(c, 'desc'))}</p>
           ${outcomes.length ? `<h4>${t('you_learn')}</h4><ul class="outcomes">${outcomes.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
           <div class="item-actions">${cta}</div>
@@ -763,6 +842,8 @@
     if ((m = h.match(/^course\/([\w-]+)(?:\/(\d+))?$/))) openCourse(m[1], m[2]);
     else if ((m = h.match(/^template\/(\d+)$/))) openTemplate(m[1]);
     else if (h === 'login') openLogin();
+    else if ((m = h.match(/^topic\/(\d+)$/))) setTimeout(() => selectTopic(Number(m[1]), true), 50);
+    else if (h === 'courses' && topicSel) selectTopic(null, true);
   }
   window.addEventListener('hashchange', route);
 
@@ -995,6 +1076,7 @@
   async function reloadContent() {
     const data = await fetch('/api/content', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
     profile = data.profile || {};
+    topics = data.topics || [];
     cats = data.categories || [];
     items = data.items || [];
     sessions = data.sessions || [];
