@@ -7,6 +7,10 @@ const crypto = require('crypto');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
 
+// keys pasted into Render sometimes carry a line break or spaces — strip them
+for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'ADMIN_PASSWORD', 'GEMINI_API_KEY', 'CALLMEBOT_APIKEY']) {
+  if (process.env[k]) process.env[k] = k === 'ADMIN_PASSWORD' ? process.env[k].trim() : process.env[k].replace(/\s+/g, '');
+}
 const {
   SUPABASE_URL,
   SUPABASE_SERVICE_KEY,
@@ -33,6 +37,18 @@ const supabase =
 
 const app = express();
 app.set('trust proxy', 1);
+// Never send internal error text (it can contain keys) to visitors; the admin panel still sees details.
+app.use((req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode >= 500 && body && body.error && !req.path.startsWith('/api/admin')) {
+      console.error(req.method, req.path, body.error);
+      body = { error: 'server_error' };
+    }
+    return json(body);
+  };
+  next();
+});
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 let feat = null; // features.js (set up below)
