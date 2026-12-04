@@ -8,6 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#107c41" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="أكاديمية أحمد" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -28,11 +36,13 @@
         <a href="#schedule" data-i18n="nav_schedule">المواعيد</a>
         <a href="#templates" data-i18n="nav_templates">التمبلتات</a>
         <a href="#about" data-i18n="nav_about">عنّي</a>
+        <a href="#works" class="hidden" id="navWorks" data-i18n="nav_works">أعمالي</a>
         <a href="#contact" data-i18n="nav_contact">تواصل</a>
       </nav>
       <div class="nav-tools">
         <button id="loginBtn" class="pill accent" type="button" data-i18n="login">دخول</button>
         <button id="meBtn" class="pill me hidden" type="button"><span class="me-ava" id="meAva"></span><span id="meName"></span></button>
+        <button id="installBtn" class="pill install hidden" type="button"><span>📲</span> <span data-i18n="install">التطبيق</span></button>
         <button id="langBtn" class="pill" type="button">EN</button>
         <button id="themeBtn" class="pill icon" type="button" aria-label="theme">🌓</button>
       </div>
@@ -139,7 +149,41 @@
           <p id="aboutBio"></p>
           <ul id="skills" class="skills"></ul>
           <div id="aboutLinks" class="about-links"></div>
+          <div class="about-cta">
+            <a id="cvBtn" class="btn primary hidden" target="_blank" rel="noopener" download>📄 <span data-i18n="cv_download">حمّل الـ CV</span></a>
+            <button class="btn ghost" type="button" data-consult>💼 <span data-i18n="consult_btn">اطلب استشارة أو مشروع</span></button>
+          </div>
         </div>
+      </div>
+      <div class="wrap timeline-wrap hidden" id="timelineWrap">
+        <h4 class="tl-title" data-i18n="exp_title">الخبرات</h4>
+        <ol class="timeline" id="timeline"></ol>
+      </div>
+    </section>
+
+    <!-- Works / portfolio -->
+    <section id="works" class="wrap section hidden">
+      <div class="section-head reveal">
+        <div>
+          <p class="kicker" data-i18n="works_kicker">نماذج من شغلي</p>
+          <h3 data-i18n="works_title">أعمالي</h3>
+        </div>
+        <p class="muted section-sub" data-i18n="works_sub">داشبوردات وتقارير وأنظمة عملتها — محتاج حاجة زيها؟ اطلب استشارة.</p>
+      </div>
+      <div id="worksGrid" class="works-grid"></div>
+    </section>
+
+    <!-- Reviews -->
+    <section id="reviews" class="section band hidden">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div>
+            <p class="kicker" data-i18n="rev_kicker">آراء حقيقية</p>
+            <h3 data-i18n="rev_title">قالوا عن الكورسات</h3>
+          </div>
+          <p class="muted section-sub" id="revSummary"></p>
+        </div>
+        <div id="reviewsGrid" class="reviews-grid"></div>
       </div>
     </section>
 
@@ -217,20 +261,74 @@
     </div>
   </div>
 
-  <!-- Login -->
+  <!-- Login / sign-up / forgot / reset -->
   <div class="modal hidden" id="loginModal" role="dialog" aria-modal="true">
     <div class="modal-box">
       <button class="close" type="button" data-close>×</button>
-      <div class="login-head"><span class="logo big" id="loginLogo">AI</span><h3 data-i18n="login_title">دخول المشتركين</h3><p class="muted" data-i18n="login_sub">ادخل باليوزر والباسورد اللي وصلوك على واتساب.</p></div>
-      <form id="loginForm">
-        <label><span data-i18n="username">اسم المستخدم</span><input name="username" required autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false" /></label>
+      <div class="login-head"><span class="logo big" id="loginLogo">AI</span><h3 id="authTitle" data-i18n="login_title">دخول</h3><p class="muted" id="authSub"></p></div>
+      <div class="auth-tabs" id="authTabs">
+        <button type="button" data-auth="login" class="on" data-i18n="tab_login">دخول</button>
+        <button type="button" data-auth="register" data-i18n="tab_register">حساب جديد</button>
+      </div>
+      <form id="loginForm" data-pane-auth="login">
+        <label><span data-i18n="login_id">اسم المستخدم أو الإيميل</span><input name="username" required autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false" /></label>
         <label><span data-i18n="password">الباسورد</span>
           <span class="pw-wrap"><input name="password" type="password" required autocomplete="current-password" dir="ltr" /><button type="button" class="pw-eye" data-eye>👁</button></span>
         </label>
         <button class="btn primary full" type="submit" data-i18n="login">دخول</button>
         <p class="form-msg" id="loginMsg"></p>
+        <p class="login-foot"><button type="button" class="linkish" data-auth="forgot" data-i18n="forgot_link">نسيت الباسورد؟</button></p>
       </form>
-      <p class="login-foot"><span data-i18n="no_account">لسه مش مشترك؟</span> <button type="button" class="linkish" data-request="" data-i18n="ask_sub">اطلب اشتراك</button></p>
+      <form id="registerForm" data-pane-auth="register" class="hidden">
+        <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <label><span data-i18n="reg_name">الاسم بالكامل (هيتكتب في الشهادة)</span><input name="name" required minlength="3" maxlength="120" autocomplete="name" /></label>
+        <label><span data-i18n="req_phone">رقم الواتساب</span><input name="phone" required maxlength="30" inputmode="tel" placeholder="+2010… / +9665…" dir="ltr" autocomplete="tel" /></label>
+        <label><span data-i18n="reg_email">الإيميل (عشان لو نسيت الباسورد)</span><input name="email" type="email" maxlength="120" dir="ltr" autocomplete="email" /></label>
+        <label><span data-i18n="reg_password">الباسورد (6 حروف على الأقل)</span>
+          <span class="pw-wrap"><input name="password" type="password" required minlength="6" autocomplete="new-password" dir="ltr" /><button type="button" class="pw-eye" data-eye>👁</button></span>
+        </label>
+        <button class="btn primary full" type="submit" data-i18n="reg_btn">اعمل الحساب</button>
+        <p class="form-msg" id="registerMsg"></p>
+      </form>
+      <form id="forgotForm" data-pane-auth="forgot" class="hidden">
+        <p class="muted" data-i18n="forgot_sub">اكتب اسم المستخدم أو الإيميل أو رقم الواتساب المسجّل.</p>
+        <label><span data-i18n="forgot_id">اسم المستخدم / الإيميل / الرقم</span><input name="login" required dir="ltr" autocapitalize="none" /></label>
+        <button class="btn primary full" type="submit" data-i18n="forgot_btn">ابعتلي طريقة الاسترجاع</button>
+        <p class="form-msg" id="forgotMsg"></p>
+        <p class="login-foot"><button type="button" class="linkish" data-auth="login" data-i18n="back_login">رجوع للدخول</button></p>
+      </form>
+      <form id="resetForm" data-pane-auth="reset" class="hidden">
+        <label><span data-i18n="new_pw">الباسورد الجديد (6 حروف على الأقل)</span>
+          <span class="pw-wrap"><input name="password" type="password" required minlength="6" autocomplete="new-password" dir="ltr" /><button type="button" class="pw-eye" data-eye>👁</button></span>
+        </label>
+        <button class="btn primary full" type="submit" data-i18n="save">حفظ</button>
+        <p class="form-msg" id="resetMsg"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Checkout (transfer + receipt) -->
+  <div class="modal hidden" id="payModal" role="dialog" aria-modal="true">
+    <div class="modal-box wide">
+      <button class="close" type="button" data-close>×</button>
+      <div id="payBody"></div>
+    </div>
+  </div>
+
+  <!-- Review -->
+  <div class="modal hidden" id="reviewModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <button class="close" type="button" data-close>×</button>
+      <h3 data-i18n="rev_write">اكتب رأيك في الكورس</h3>
+      <p class="req-for" id="revFor"></p>
+      <form id="reviewForm">
+        <input type="hidden" name="category_id" />
+        <div class="stars-input" id="starsInput"></div>
+        <label><span data-i18n="rev_name">الاسم اللي يظهر</span><input name="name" maxlength="80" /></label>
+        <label><span data-i18n="rev_body">رأيك</span><textarea name="body" rows="4" maxlength="1500"></textarea></label>
+        <button class="btn primary full" type="submit" data-i18n="rev_send">ابعت الرأي</button>
+        <p class="form-msg" id="reviewMsg"></p>
+      </form>
     </div>
   </div>
 
@@ -243,6 +341,8 @@
       <div id="myCourses" class="my-courses"></div>
       <h4 class="sub-h" data-i18n="my_sessions">محاضراتي القادمة</h4>
       <div id="mySessions" class="session-list compact"></div>
+      <div id="myCertsWrap" class="hidden"><h4 class="sub-h" data-i18n="my_certs">شهاداتي</h4><div id="myCerts" class="my-list"></div></div>
+      <div id="myOrdersWrap" class="hidden"><h4 class="sub-h" data-i18n="my_orders">مدفوعاتي</h4><div id="myOrders" class="my-list"></div></div>
       <details class="pw-box">
         <summary data-i18n="change_pw">تغيير الباسورد</summary>
         <form id="pwForm">
@@ -258,6 +358,21 @@
     </div>
   </div>
 
+  <!-- iPhone install help -->
+  <div class="modal hidden" id="iosModal" role="dialog" aria-modal="true">
+    <div class="modal-box install-box">
+      <button class="close" type="button" data-close>×</button>
+      <img src="/icons/icon-192.png" alt="" class="install-ico" />
+      <h3 data-i18n="ios_title">نزّل التطبيق على الآيفون</h3>
+      <ol class="install-steps">
+        <li data-i18n="ios_1">افتح الموقع من Safari.</li>
+        <li><span data-i18n="ios_2">دوس على زرار المشاركة</span> <b class="ios-share">⬆︎</b></li>
+        <li data-i18n="ios_3">اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».</li>
+        <li data-i18n="ios_4">دوس «Add / إضافة» — وهتلاقي أيقونة الأكاديمية على الشاشة.</li>
+      </ol>
+    </div>
+  </div>
+
   <!-- Request modal -->
   <div class="modal hidden" id="reqModal" role="dialog" aria-modal="true">
     <div class="modal-box">
@@ -267,6 +382,7 @@
       <form id="reqForm">
         <input type="hidden" name="item_id" />
         <input type="hidden" name="category_id" />
+        <input type="hidden" name="kind" />
         <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <label><span data-i18n="req_name">الاسم</span><input name="name" required maxlength="80" autocomplete="name" /></label>
         <label><span data-i18n="req_phone">رقم الواتساب</span><input name="phone" required maxlength="30" inputmode="tel" placeholder="+2010… / +9665…" dir="ltr" autocomplete="tel" /></label>

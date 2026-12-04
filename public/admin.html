@@ -6,6 +6,14 @@
   <meta name="robots" content="noindex" />
   <title>لوحة التحكم</title>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#107c41" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="أكاديمية أحمد" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="stylesheet" href="/style.css" />
   <style>
     .admin { padding: 26px 0 80px; }
@@ -65,6 +73,46 @@
     .ttoggle.leaf { visibility: hidden; }
     .tree li.closed > ul { display: none; }
     .tree .actions .btn { padding: 4px 10px; font-size: 13px; }
+    .emoji-field { display: flex; gap: 8px; margin-top: 6px; }
+    .emoji-field .emoji-input { margin-top: 0; flex: 1; min-width: 0; }
+    .emoji-btn { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 6px 12px; font-size: 22px; cursor: pointer; line-height: 1.2; }
+    .emoji-btn:hover { border-color: var(--accent); }
+    .emoji-panel { position: absolute; z-index: 30; top: 100%; inset-inline-start: 0; width: min(360px, 90vw); max-height: 340px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 10px; font-weight: 400; }
+    .emoji-panel .eg small { display: block; color: var(--muted); font-weight: 800; margin: 6px 2px 4px; }
+    .emoji-panel .eg > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+    .emoji-panel button { border: 1px solid transparent; background: var(--bg); border-radius: 10px; font-size: 22px; height: 40px; cursor: pointer; }
+    .emoji-panel button:hover { border-color: var(--accent); }
+    .emoji-panel button.on { background: var(--accent-soft); border-color: var(--accent); }
+    .upgrade-warn { background: #fff3c4; color: #5a4600; border: 1px solid #e8cf6a; border-radius: 14px; padding: 14px 16px; margin: 12px 0; line-height: 1.9; }
+    .upgrade-warn code { background: #fff; padding: 1px 6px; border-radius: 6px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .panel-head select, .row-form select, .row-form input, .list-tools .inline select { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; margin: 0; }
+    .row-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row-form input:not([type=file]) { flex: 1; min-width: 120px; }
+    .chart { display: flex; align-items: flex-end; gap: 2px; height: 160px; padding: 8px 0 22px; position: relative; border-bottom: 1px solid var(--line); margin-bottom: 14px; direction: ltr; }
+    .chart .bar { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; position: relative; opacity: .85; }
+    .chart .bar:hover { opacity: 1; }
+    .chart .bar i { position: absolute; inset: auto 0 0 0; background: var(--accent-2); border-radius: 3px 3px 0 0; }
+    .chart .lbl { position: absolute; bottom: -20px; font-size: 10px; color: var(--muted); white-space: nowrap; transform: translateX(-50%); left: 50%; }
+    .stat-tables h4 { margin: 4px 0 6px; }
+    .stat-tables td { padding: 5px 6px; }
+    .price-box { border: 1px dashed var(--line); border-radius: 14px; padding: 12px 14px; margin: 6px 0 10px; }
+    .price-rows { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .price-row { display: flex; gap: 4px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 4px 6px; }
+    .price-row select, .price-row input { margin: 0; padding: 6px 8px; width: auto; }
+    .price-row input { width: 110px; }
+    .q-row, .pm-row, .exp-row { border: 1px solid var(--line); background: var(--bg); border-radius: 14px; padding: 12px 14px; margin: 10px 0; position: relative; }
+    .q-row .q-opts { display: grid; gap: 6px; margin: 6px 0; }
+    .q-opt { display: flex; gap: 8px; align-items: center; }
+    .q-opt input[type=radio] { width: auto; margin: 0; accent-color: var(--accent); }
+    .q-opt input[type=text] { margin: 0; flex: 1; }
+    .q-row .rm, .pm-row .rm, .exp-row .rm { position: absolute; top: 8px; inset-inline-end: 8px; }
+    .paste-box { margin-top: 10px; }
+    .notify-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    .notify-grid fieldset { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; margin: 0; }
+    .notify-grid legend { font-weight: 800; padding: 0 6px; }
+    .stars { color: #e0a800; letter-spacing: 1px; }
+    .list-tools .inline { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 800; }
     @media (max-width: 760px) { .row2, .row3, .row4, .tz-row { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -88,15 +136,23 @@
         </div>
       </div>
       <div class="status" id="status"></div>
+      <div class="upgrade-warn hidden" id="upgradeWarn">
+        ⚠️ <b>محتاج تشغّل تحديث قاعدة البيانات مرة واحدة</b> عشان المميزات الجديدة (الدفع، الاختبارات، الشهادات، الآراء، أعمالي، الإحصائيات) تشتغل:
+        افتح Supabase ← <b>SQL Editor</b> ← New query ← الصق محتوى ملف <code>supabase/migration-2026-12.sql</code> ← <b>Run</b>. وبعدها اعمل Refresh للصفحة دي.
+      </div>
       <div class="tabs" id="tabs">
         <button class="chip active" data-tab="dash">📊 الملخص</button>
         <button class="chip" data-tab="topics">🌳 التصنيفات</button>
         <button class="chip" data-tab="courses">🎓 الكورسات</button>
         <button class="chip" data-tab="video">🎬 الدروس</button>
+        <button class="chip" data-tab="learn">📚 الأقسام والاختبارات</button>
         <button class="chip" data-tab="template">🧩 التمبلتات</button>
         <button class="chip" data-tab="sessions">📅 المواعيد</button>
         <button class="chip" data-tab="students">👥 الطلاب</button>
         <button class="chip" data-tab="requests">📩 الطلبات <span id="newCount"></span></button>
+        <button class="chip" data-tab="orders">💳 المدفوعات <span id="ordCount"></span></button>
+        <button class="chip" data-tab="reviews">⭐ الآراء <span id="revCount"></span></button>
+        <button class="chip" data-tab="works">💼 أعمالي</button>
         <button class="chip" data-tab="settings">⚙️ الإعدادات</button>
       </div>
 
@@ -106,6 +162,27 @@
         <div class="row2">
           <div class="panel"><h3>🎓 الكورسات</h3><table id="byCourse"></table></div>
           <div class="panel"><h3>🔥 الأكثر مشاهدة</h3><table id="topViewed"></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>📈 زيارات الموقع</h3>
+            <select id="statDays"><option value="7">آخر 7 أيام</option><option value="30" selected>آخر 30 يوم</option><option value="90">آخر 90 يوم</option><option value="180">آخر 180 يوم</option></select></div>
+          <div class="cards" id="statKpis"></div>
+          <div class="chart" id="statChart"></div>
+          <div class="row3 stat-tables">
+            <div><h4>🌍 الدول</h4><table id="statCountries"></table></div>
+            <div><h4>🎓 أكتر الكورسات زيارة</h4><table id="statCourses"></table></div>
+            <div><h4>🔗 جايين منين</h4><table id="statRefs"></table><h4>📱 الأجهزة</h4><table id="statDevices"></table></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>📥 تصدير لـ Excel</h3>
+          <div class="actions">
+            <button class="btn ghost" type="button" data-export="students">👥 الطلاب</button>
+            <button class="btn ghost" type="button" data-export="enrollments">🎓 الاشتراكات</button>
+            <button class="btn ghost" type="button" data-export="orders">💳 المدفوعات</button>
+            <button class="btn ghost" type="button" data-export="requests">📩 الطلبات</button>
+            <button class="btn primary" type="button" data-export="all">📦 كله في ملف واحد</button>
+          </div>
         </div>
       </section>
 
@@ -120,7 +197,7 @@
               <label>اسم التصنيف بالعربي<input name="name_ar" required placeholder="المحاسبة / المستوى الأول / دوال Excel" /></label>
               <label>Name (English)<input name="name_en" dir="ltr" placeholder="Accounting" /></label>
               <label>تحت أنهي تصنيف؟<select name="parent_id" id="tpParent"></select><div class="hint">اختار "تصنيف رئيسي" لو هو أول مستوى</div></label>
-              <label>الأيقونة (إيموجي)<input name="icon" maxlength="8" placeholder="📁" /></label>
+              <label>الأيقونة<input name="icon" maxlength="8" data-default="📁" /></label>
             </div>
             <div class="row3">
               <label>وصف مختصر بالعربي (اختياري)<input name="desc_ar" /></label>
@@ -161,14 +238,24 @@
               <label>What you'll learn (one per line)<textarea name="outcomes_en" rows="4" dir="ltr"></textarea></label>
             </div>
             <div class="row4">
-              <label>الأيقونة (إيموجي)<input name="icon" maxlength="8" placeholder="📊" /></label>
+              <label>الأيقونة<input name="icon" maxlength="8" data-default="📘" /></label>
               <label>اللون<input name="color" type="color" value="#107c41" /></label>
-              <label>السعر<input name="price" placeholder="مثال: 1500 جنيه / 300 ريال" /></label>
+              <label>السعر كنص (اختياري)<input name="price" placeholder="مثال: 1500 جنيه / 300 ريال" /></label>
               <label>الترتيب<input name="sort_order" type="number" value="0" /></label>
               <label>المستوى بالعربي<input name="level_ar" placeholder="مبتدئ" /></label>
               <label>Level (English)<input name="level_en" dir="ltr" placeholder="Beginner" /></label>
               <label>الرابط المختصر (slug)<input name="slug" dir="ltr" placeholder="accounting" /><div class="hint">حروف إنجليزي — بيظهر في لينك الكورس</div></label>
               <label>صورة غلاف (اختياري)<input type="file" name="cover" accept="image/*" /><div class="hint" id="curCover"></div></label>
+            </div>
+            <div class="row2">
+              <label>🎬 فيديو تعريفي (لينك يوتيوب أو درايف — اختياري)<input name="intro_link" dir="ltr" placeholder="https://youtu.be/…" /><div class="hint">بيظهر في صفحة الكورس للكل حتى لو الكورس مقفول — يبقى دعاية ليه.</div></label>
+              <label>⏳ مدة الاشتراك بالأيام (اختياري)<input name="access_days" type="number" min="0" placeholder="فاضي = مفتوح على طول" /><div class="hint">لما توافق على دفع، الاشتراك بينتهي بعد المدة دي أوتوماتيك.</div></label>
+            </div>
+            <div class="price-box">
+              <b>💰 السعر بأكتر من عملة</b> <span class="hint">— الزائر بيشوف عملة بلده أوتوماتيك (مصر ← جنيه، السعودية ← ريال…)، وتقدر تسيب السعر النصّي القديم فوق فاضي.</span>
+              <input type="hidden" name="prices" />
+              <div id="priceRows" class="price-rows"></div>
+              <button class="btn ghost sm" type="button" id="addPrice">➕ عملة</button>
             </div>
             <div class="row2">
               <label>مين يشوف الكورس في الموقع؟
@@ -181,6 +268,7 @@
                 <div class="checks" style="margin-top:34px">
                   <label class="check"><input type="checkbox" name="is_free" /> 🎁 كورس مجاني ومفتوح للكل</label>
                   <label class="check"><input type="checkbox" name="published" checked /> منشور</label>
+                  <label class="check"><input type="checkbox" name="cert_enabled" checked /> 🎓 شهادة إتمام</label>
                 </div>
                 <div class="hint">لو مش مجاني: الدروس مقفولة 🔒 ومابتتفتحش غير للطلاب المشتركين فيه (من تاب الطلاب)، ما عدا الدروس اللي تعلّم عليها "معاينة مجانية".</div>
               </div>
@@ -211,6 +299,7 @@
               <label>الكورس<select name="category_id" id="catSelect"></select></label>
               <label>السعر (للتمبلت لو بيتباع لوحده)<input name="price" placeholder="مثال: 250 جنيه" /></label>
               <label class="only-video">المدة<input name="duration" placeholder="12:30" dir="ltr" /></label>
+              <label class="only-video">القسم جوه الكورس<select name="module_id" id="modSelect"></select><div class="hint">الأقسام بتتعمل من تاب 📚 الأقسام والاختبارات</div></label>
               <label>الترتيب<input name="sort_order" type="number" value="0" /><div class="hint">الأصغر الأول</div></label>
             </div>
             <div class="row2">
@@ -325,7 +414,7 @@
           <div id="credBox" class="cred hidden"></div>
         </div>
         <div class="panel tbl-wrap">
-          <div class="list-tools"><input id="stQ" type="search" placeholder="بحث بالاسم أو اليوزر أو الرقم…" /><select id="stCatF"></select></div>
+          <div class="list-tools"><input id="stQ" type="search" placeholder="بحث بالاسم أو اليوزر أو الرقم…" /><select id="stCatF"></select><button class="btn ghost sm" type="button" data-export="students">📥 Excel</button></div>
           <table>
             <thead><tr><th>الطالب</th><th>اليوزر</th><th>الكورسات</th><th>التقدّم</th><th>آخر دخول</th><th>الحالة</th><th></th></tr></thead>
             <tbody id="stBody"></tbody>
@@ -338,12 +427,147 @@
         <div class="panel tbl-wrap">
           <div class="list-tools">
             <select id="reqStatusF"><option value="">كل الحالات</option><option value="new">جديد</option><option value="contacted">اتواصلت</option><option value="done">خلص</option></select>
+            <button class="btn ghost sm" type="button" data-export="requests">📥 Excel</button>
           </div>
           <table>
             <thead><tr><th>التاريخ</th><th>الاسم</th><th>الرقم</th><th>بخصوص</th><th>الرسالة</th><th>الحالة</th><th></th></tr></thead>
             <tbody id="reqBody"></tbody>
           </table>
         </div>
+      </section>
+
+      <!-- modules & quizzes -->
+      <section data-pane="learn" class="hidden">
+        <div class="panel">
+          <div class="list-tools"><label class="inline">الكورس: <select id="learnCat"></select></label></div>
+          <div class="row2">
+            <div>
+              <h3>📂 أقسام الكورس</h3>
+              <p class="hint" style="margin-top:-6px">قسّم الكورس لأجزاء (مثلاً: الأساسيات، الدوال، الداشبورد). بعدها من تاب الدروس اختار لكل درس القسم بتاعه.</p>
+              <form id="modForm" class="row-form">
+                <input type="hidden" name="id" />
+                <input name="title_ar" placeholder="اسم القسم بالعربي" required />
+                <input name="title_en" placeholder="Section name (English)" dir="ltr" />
+                <input name="sort_order" type="number" value="0" title="الترتيب" style="max-width:80px" />
+                <button class="btn primary sm" type="submit">حفظ</button>
+                <button class="btn ghost sm hidden" type="button" id="modCancel">إلغاء</button>
+              </form>
+              <p class="form-msg" id="modMsg"></p>
+              <table><tbody id="modBody"></tbody></table>
+            </div>
+            <div>
+              <h3>📝 الاختبارات</h3>
+              <p class="hint" style="margin-top:-6px">اختبار بعد قسم معيّن، أو اختبار نهائي للكورس كله. الطالب بيشوف نتيجته وتصحيحه فورًا، والشهادة بتتطلب النجاح في كل الاختبارات.</p>
+              <button class="btn primary sm" type="button" id="newQuiz">➕ اختبار جديد</button>
+              <table style="margin-top:10px"><tbody id="quizBody"></tbody></table>
+            </div>
+          </div>
+        </div>
+        <div class="panel hidden" id="quizEditor">
+          <h3 id="quizTitle">➕ اختبار جديد</h3>
+          <form id="quizForm">
+            <input type="hidden" name="id" />
+            <div class="row4">
+              <label>العنوان بالعربي<input name="title_ar" required placeholder="اختبار الأساسيات" /></label>
+              <label>Title (English)<input name="title_en" dir="ltr" /></label>
+              <label>بعد أنهي قسم؟<select name="module_id" id="quizMod"></select></label>
+              <label>نسبة النجاح %<input name="pass_pct" type="number" min="1" max="100" value="60" /></label>
+              <label>الترتيب<input name="sort_order" type="number" value="0" /></label>
+              <div><label class="check" style="margin-top:34px"><input type="checkbox" name="published" checked /> منشور</label></div>
+            </div>
+            <div id="qRows"></div>
+            <div class="actions">
+              <button class="btn ghost sm" type="button" id="addQ">➕ سؤال</button>
+              <button class="btn ghost sm" type="button" id="pasteQ">📋 لصق أسئلة كتير مرة واحدة</button>
+            </div>
+            <div class="paste-box hidden" id="pasteBox">
+              <p class="hint">اكتب كل سؤال في سطر، وتحته الاختيارات كل واحد في سطر، وحط <b>*</b> قبل الإجابة الصح، وسطر فاضي بين كل سؤال والتاني:</p>
+              <textarea id="pasteText" rows="8" placeholder="إيه الدالة اللي بتجمع؟&#10;*SUM&#10;COUNT&#10;AVERAGE&#10;&#10;السؤال التاني…&#10;اختيار&#10;*الإجابة الصح"></textarea>
+              <button class="btn primary sm" type="button" id="pasteApply">ضيفهم</button>
+            </div>
+            <div class="actions" style="margin-top:14px">
+              <button class="btn primary" type="submit">حفظ الاختبار</button>
+              <button class="btn ghost" type="button" id="quizCancel">إلغاء</button>
+            </div>
+            <p class="form-msg" id="quizMsg"></p>
+          </form>
+        </div>
+        <div class="panel tbl-wrap">
+          <h3>🎓 الشهادات</h3>
+          <form id="certForm" class="row-form">
+            <select name="student_id" id="certStudent"></select>
+            <select name="category_id" id="certCat"></select>
+            <button class="btn ghost sm" type="submit">🎓 إصدار شهادة يدوي</button>
+          </form>
+          <table style="margin-top:10px"><thead><tr><th>الكود</th><th>الطالب</th><th>الكورس</th><th>التاريخ</th><th></th></tr></thead><tbody id="certBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- payments -->
+      <section data-pane="orders" class="hidden">
+        <div class="panel tbl-wrap">
+          <div class="list-tools">
+            <select id="ordStatusF"><option value="pending">⏳ قيد المراجعة</option><option value="">كل الحالات</option><option value="approved">✅ اتأكدت</option><option value="rejected">❌ مرفوضة</option></select>
+            <button class="btn ghost sm" type="button" data-export="orders">📥 Excel</button>
+          </div>
+          <div class="cards" id="revKpis"></div>
+          <table>
+            <thead><tr><th>التاريخ</th><th>الطالب</th><th>الكورس</th><th>المبلغ</th><th>الطريقة</th><th>رقم العملية / ملاحظة</th><th>الحالة</th><th></th></tr></thead>
+            <tbody id="ordBody"></tbody>
+          </table>
+          <p class="hint">لما توافق: الطالب بيتفتحله الكورس فورًا (ولو للكورس مدة اشتراك بتتحسب)، وبيتفتحلك واتساب برسالة تأكيد جاهزة تبعتهاله.</p>
+        </div>
+      </section>
+
+      <!-- reviews -->
+      <section data-pane="reviews" class="hidden">
+        <div class="panel">
+          <h3>➕ إضافة رأي (من واتساب مثلاً)</h3>
+          <form id="revForm">
+            <div class="row4">
+              <label>الاسم<input name="name" required /></label>
+              <label>الكورس<select name="category_id" id="revCat"></select></label>
+              <label>التقييم<select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+              <div><label class="check" style="margin-top:34px"><input type="checkbox" name="featured" /> ⭐ مميّز (يظهر الأول)</label></div>
+            </div>
+            <label>الرأي<textarea name="body" rows="3"></textarea></label>
+            <button class="btn primary" type="submit">إضافة</button>
+            <p class="form-msg" id="revMsg"></p>
+          </form>
+        </div>
+        <div class="panel tbl-wrap">
+          <div class="list-tools"><select id="revStatusF"><option value="pending">⏳ محتاجة موافقة</option><option value="">الكل</option><option value="approved">✅ ظاهرة</option></select></div>
+          <table><thead><tr><th>التاريخ</th><th>الاسم</th><th>الكورس</th><th>التقييم</th><th>الرأي</th><th>الحالة</th><th></th></tr></thead><tbody id="revBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- portfolio works -->
+      <section data-pane="works" class="hidden">
+        <div class="panel">
+          <h3 id="pjFormTitle">➕ شغل جديد</h3>
+          <form id="pjForm">
+            <input type="hidden" name="id" />
+            <div class="row2">
+              <label>العنوان بالعربي<input name="title_ar" required placeholder="داشبورد مبيعات لسلسلة صيدليات" /></label>
+              <label>Title (English)<input name="title_en" dir="ltr" /></label>
+              <label>الوصف بالعربي<textarea name="desc_ar" rows="3"></textarea></label>
+              <label>Description (English)<textarea name="desc_en" rows="3" dir="ltr"></textarea></label>
+            </div>
+            <div class="row4">
+              <label>الأدوات (افصل بفاصلة)<input name="tags" dir="ltr" placeholder="Power BI, Power Query, SQL" /></label>
+              <label>لينك (اختياري)<input name="link" dir="ltr" placeholder="https://" /></label>
+              <label>صورة<input type="file" name="image" accept="image/*" /><div class="hint" id="curPjImg"></div></label>
+              <label>الترتيب<input name="sort_order" type="number" value="0" /></label>
+            </div>
+            <label class="check"><input type="checkbox" name="published" checked /> منشور</label>
+            <div class="actions" style="margin-top:12px">
+              <button class="btn primary" type="submit">حفظ</button>
+              <button class="btn ghost hidden" type="button" id="pjCancel">إلغاء التعديل</button>
+            </div>
+            <p class="form-msg" id="pjMsg"></p>
+          </form>
+        </div>
+        <div class="panel tbl-wrap"><table><tbody id="pjBody"></tbody></table></div>
       </section>
 
       <!-- settings -->
@@ -374,6 +598,50 @@
             </div>
           </div>
           <div class="panel">
+            <h3>📄 الـ CV</h3>
+            <p class="hint" style="margin-top:-6px">بيظهر زرار «حمّل الـ CV» في قسم «عنّي». PDF أو Word لحد 10 ميجا.</p>
+            <div class="row-form"><input type="file" id="cvFile" accept=".pdf,.doc,.docx" /><button class="btn ghost sm" type="button" id="cvUpload">⬆ رفع</button><span id="cvCur" class="hint"></span></div>
+          </div>
+          <div class="panel">
+            <h3>🧭 الخط الزمني لخبراتك</h3>
+            <p class="hint" style="margin-top:-6px">بيظهر تحت «عنّي». الشهر بصيغة 2017-08 — وسيب «لحد» فاضي لو لسه شغّال.</p>
+            <div id="expRows"></div>
+            <button class="btn ghost sm" type="button" id="addExp">➕ خبرة</button>
+          </div>
+          <div class="panel">
+            <h3>💳 طرق الدفع (تحويل + إيصال)</h3>
+            <p class="hint" style="margin-top:-6px">الطالب بيختار الطريقة، يشوف بيانات التحويل، يحوّل ويرفع الإيصال — وانت توافق من تاب 💳 المدفوعات. لو مفيش طرق دفع أو الكورس من غير أسعار، زرار الاشتراك بيبعتلك طلب على واتساب زي الأول.</p>
+            <div id="pmRows"></div>
+            <button class="btn ghost sm" type="button" id="addPm">➕ طريقة دفع</button>
+            <label class="check" style="margin-top:14px"><input type="checkbox" name="allow_signup" checked /> 👤 السماح للطلاب يعملوا حساب بنفسهم من الموقع</label>
+          </div>
+          <div class="panel">
+            <h3>🔔 الإشعارات والمساعد الذكي</h3>
+            <p class="hint" style="margin-top:-6px">أي قناة تملاها بتشتغل. الخانات السرية بتتحفظ مخفية — سيبها فاضية عشان القيمة القديمة تفضل، أو اكتب <b>-</b> عشان تمسحها.</p>
+            <div class="notify-grid">
+              <fieldset><legend>📲 واتساب (CallMeBot)</legend>
+                <label>رقمك بكود الدولة<input data-sec="callmebot_phone" dir="ltr" placeholder="+2010…" /></label>
+                <label>API Key <span class="hint" data-has="callmebot_apikey"></span><input data-sec="callmebot_apikey" dir="ltr" autocomplete="off" /></label>
+                <p class="hint">ابعت <b dir="ltr">I allow callmebot to send me messages</b> لرقم CallMeBot على واتساب وهيردّ عليك بالـ API Key.</p>
+              </fieldset>
+              <fieldset><legend>✈️ تليجرام (الأضمن ومجاني)</legend>
+                <label>Bot Token <span class="hint" data-has="telegram_token"></span><input data-sec="telegram_token" dir="ltr" autocomplete="off" /></label>
+                <label>Chat ID<span class="row-form"><input data-sec="telegram_chat_id" dir="ltr" /><button class="btn ghost sm" type="button" id="tgDetect">🔍 هاته</button></span></label>
+                <p class="hint">من تليجرام كلّم <b dir="ltr">@BotFather</b> ← /newbot ← خد التوكن، ابعت أي رسالة للبوت بتاعك، ودوس «هاته».</p>
+              </fieldset>
+              <fieldset><legend>📧 إيميل (Gmail)</legend>
+                <label>Gmail<input data-sec="gmail_user" dir="ltr" placeholder="you@gmail.com" /></label>
+                <label>App Password <span class="hint" data-has="gmail_app_password"></span><input data-sec="gmail_app_password" dir="ltr" autocomplete="off" /></label>
+                <label>الإشعارات تيجي على إيميل<input data-sec="notify_email" dir="ltr" /></label>
+                <p class="hint">من حساب جوجل ← الأمان ← التحقق بخطوتين ← App passwords. الإيميل ده كمان بيبعت للطلاب لينك «نسيت الباسورد».</p>
+              </fieldset>
+              <fieldset><legend>🤖 المساعد الذكي (Gemini)</legend>
+                <label>Gemini API Key <span class="hint" data-has="gemini_api_key"></span><input data-sec="gemini_api_key" dir="ltr" autocomplete="off" /></label>
+                <p class="hint">مجاني من <b dir="ltr">aistudio.google.com</b> ← Get API key.</p>
+              </fieldset>
+            </div>
+          </div>
+          <div class="panel">
             <h3>🕒 التوقيتات اللي بتظهر في الموقع</h3>
             <p class="hint" style="margin-top:-6px">الساعة فوق الموقع ومواعيد المحاضرات بتظهر بالتوقيتات دي (لحد 6). الأول هو الأساسي. الزائر من بلد تانية بيشوف توقيته كمان أوتوماتيك.</p>
             <div id="tzRows"></div>
@@ -381,7 +649,7 @@
           </div>
           <div class="actions">
             <button class="btn primary" type="submit">حفظ الإعدادات</button>
-            <button class="btn ghost" type="button" id="testWa">📲 تجربة إشعار واتساب</button>
+            <button class="btn ghost" type="button" id="testWa">🔔 تجربة الإشعارات</button>
           </div>
           <p class="form-msg" id="profileMsg"></p>
         </form>

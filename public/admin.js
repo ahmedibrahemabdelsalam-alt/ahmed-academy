@@ -16,7 +16,9 @@
 
   let pwd = '';
   try { pwd = sessionStorage.getItem('adminPwd') || ''; } catch {}
-  let D = { topics: [], categories: [], items: [], requests: [], students: [], enrollments: [], sessions: [], progress: [], profile: {} };
+  let D = { topics: [], categories: [], items: [], requests: [], students: [], enrollments: [], sessions: [], progress: [], profile: {}, modules: [], quizzes: [], reviews: [], orders: [], certificates: [], attempts: [], projects: [] };
+  const CURRENCIES = [['EGP', 'جنيه مصري'], ['SAR', 'ريال سعودي'], ['USD', 'دولار'], ['AED', 'درهم إماراتي'], ['KWD', 'دينار كويتي'], ['QAR', 'ريال قطري'], ['EUR', 'يورو']];
+  const money = (a, c) => `${Number(a || 0).toLocaleString('en', { maximumFractionDigits: 2 })} ${c || ''}`;
   let section = 'video';
 
   async function api(path, opts = {}) {
@@ -121,18 +123,24 @@
     $('#app').classList.remove('hidden');
     fetch('/api/health').then((r) => r.json()).then((s) => {
       const pill = (ok, l) => `<span class="tag ${ok ? 'ok' : 'new'}">${ok ? '✓' : '✗'} ${l}</span>`;
-      $('#status').innerHTML = pill(s.supabase, 'Supabase') + pill(s.whatsapp, 'WhatsApp') + pill(s.chatbot, 'Chatbot');
+      $('#status').innerHTML = pill(s.supabase, 'Supabase') + pill(s.whatsapp, 'WhatsApp') + pill(s.telegram, 'Telegram') + pill(s.email, 'Email') + pill(s.chatbot, 'Chatbot');
     }).catch(() => {});
     await reload();
     resetSesForm();
     resetStForm();
+    resetModForm();
+    loadStats();
   }
   async function reload() {
     D = await api('/data');
+    ['topics', 'categories', 'items', 'requests', 'students', 'enrollments', 'sessions', 'progress', 'modules', 'quizzes', 'reviews', 'orders', 'certificates', 'attempts', 'projects'].forEach((k) => { if (!Array.isArray(D[k])) D[k] = []; });
+    D.profile = D.profile || {};
+    $('#upgradeWarn').classList.toggle('hidden', D.upgraded !== false);
     renderAll();
   }
   function renderAll() {
     renderDash(); renderTopics(); renderCats(); fillSelects(); renderItems(); renderSessions(); renderStudents(); renderRequests(); fillSettings();
+    renderLearn(); renderOrders(); renderReviews(); renderProjects();
   }
 
   // ---------- tabs ----------
@@ -141,6 +149,7 @@
     const pane = tab === 'video' || tab === 'template' ? 'items' : tab;
     $$('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== pane));
     if (pane === 'items') { section = tab; resetItemForm(); renderItems(); }
+    if (tab === 'dash') loadStats();
     window.scrollTo({ top: 0 });
   }
   $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) goTab(b.dataset.tab); });
@@ -158,6 +167,7 @@
       [D.categories.length, 'كورس'], [D.items.filter((i) => i.section === 'video').length, 'درس'],
       [D.items.filter((i) => i.section === 'template').length, 'تمبلت'], [activeSt, 'طالب'],
       [upcoming, 'محاضرة قادمة'], [views, 'مشاهدة'], [newReq, 'طلب جديد'],
+      [D.orders.filter((o) => o.status === 'pending').length, 'دفع محتاج مراجعة'], [D.certificates.length, 'شهادة'],
     ].map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
     $('#newCount').textContent = newReq ? `(${newReq})` : '';
     $('#byCourse').innerHTML = '<tr><th>الكورس</th><th>مشتركين</th><th>طلبات</th></tr>' + D.categories.map((c) =>
@@ -168,6 +178,67 @@
       : '<tr><td class="muted">لسه مفيش محتوى.</td></tr>';
   }
 
+  // ---------- emoji picker ----------
+  const EMOJI_SETS = [
+    ['تعليم', ['📘', '📚', '🎓', '📖', '✏️', '📝', '🧠', '💡', '🏫', '🗂️', '🔍', '🎯']],
+    ['بيانات وبرامج', ['📊', '📈', '📉', '🧮', '💻', '🖥️', '⌨️', '🗄️', '🔢', '🤖', '⚙️', '🔗', '📗', '🟩', '🟨', '📶']],
+    ['محاسبة ومالية', ['🧾', '💰', '💵', '🏦', '💳', '📒', '📑', '⚖️', '🪙', '💹', '🧑‍💼', '📐']],
+    ['إدارة وموارد بشرية', ['🏢', '💼', '👥', '🤝', '📋', '📌', '🗓️', '⏱️', '🚀', '🏆', '🧑‍🏫', '🪪']],
+    ['لغات وتواصل', ['🗣️', '🌍', '🔤', '💬', '✍️', '🎙️', '🇬🇧', '🇺🇸', '🇫🇷', '🇩🇪', '🇸🇦', '🇪🇬']],
+    ['مستويات وترتيب', ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '🔰', '⭐', '🥇', '🥈', '🥉', '🎖️']],
+    ['تانية', ['📁', '📂', '🎬', '🧩', '🔥', '✅', '🌟', '❤️', '🛠️', '🧪', '🎨', '📷']],
+  ];
+  // keep the popup inside the screen whatever column the field is in
+  function placePanel(panel) {
+    if (panel.classList.contains('hidden')) return;
+    panel.style.left = ''; panel.style.right = '';
+    const r = panel.getBoundingClientRect();
+    if (r.left < 8) { panel.style.left = '0'; panel.style.right = 'auto'; }
+    else if (r.right > innerWidth - 8) { panel.style.right = '0'; panel.style.left = 'auto'; }
+  }
+  function attachEmojiPicker(input) {
+    if (!input || input.dataset.picker) return;
+    input.dataset.picker = '1';
+    const label = input.closest('label');
+    label.style.position = 'relative';
+    const wrap = document.createElement('div');
+    wrap.className = 'emoji-field';
+    input.parentNode.insertBefore(wrap, input);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'emoji-btn';
+    wrap.append(btn, input);
+    input.classList.add('emoji-input');
+    input.placeholder = 'أو اكتب إيموجي';
+    const panel = document.createElement('div');
+    panel.className = 'emoji-panel hidden';
+    panel.innerHTML = EMOJI_SETS.map(([name, list]) => `<div class="eg"><small>${name}</small><div>${list.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div></div>`).join('');
+    label.appendChild(panel);
+    const sync = () => { btn.textContent = (input.value.trim() || input.dataset.def || '📁') + ' ▾'; $$('[data-e]', panel).forEach((b) => b.classList.toggle('on', b.dataset.e === input.value.trim())); };
+    input.dataset.def = input.getAttribute('data-default') || '📁';
+    btn.addEventListener('click', (e) => { e.preventDefault(); $$('.emoji-panel').forEach((p) => p !== panel && p.classList.add('hidden')); panel.classList.toggle('hidden'); sync(); placePanel(panel); });
+    panel.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-e]');
+      if (!b) return;
+      e.preventDefault();
+      input.value = b.dataset.e;
+      panel.classList.add('hidden');
+      sync();
+    });
+    input.addEventListener('input', sync);
+    input.form && input.form.addEventListener('reset', () => setTimeout(sync, 0));
+    input._syncEmoji = sync;
+    sync();
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.emoji-panel') && !e.target.closest('.emoji-btn')) $$('.emoji-panel').forEach((p) => p.classList.add('hidden'));
+  });
+  // keep the button in step when code fills the form (edit buttons)
+  const syncAllEmoji = () => $$('.emoji-input').forEach((i) => i._syncEmoji && i._syncEmoji());
+  document.addEventListener('click', () => setTimeout(syncAllEmoji, 0), true);
+  attachEmojiPicker($('#tpForm [name=icon]'));
+  attachEmojiPicker($('#catForm [name=icon]'));
+
   // ---------- topics (tree) ----------
   const openNodes = new Set();
   let treeInit = false;
@@ -175,7 +246,9 @@
     const ps = $('#tpParent');
     const keep = ps.value;
     const editing = Number($('#tpForm').id.value) || null;
-    ps.innerHTML = '<option value="">🌳 تصنيف رئيسي (أول مستوى)</option>' + topicOptions(editing);
+    let opts = '';
+    try { opts = topicOptions(editing); } catch (err) { console.error(err); }
+    ps.innerHTML = '<option value="">⭐ تصنيف رئيسي (مش تحت حاجة)</option>' + opts;
     ps.value = keep;
     if (!treeInit) { D.topics.forEach((t) => openNodes.add(t.id)); treeInit = true; }
     const courseCount = (tid) => { const ids = topicDescendants(tid); return D.categories.filter((c) => ids.has(c.topic_id)).length; };
@@ -284,7 +357,7 @@
         <td><span class="mini" style="background:${esc(c.color)};font-size:22px">${c.cover_url ? `<img class="mini" src="${esc(c.cover_url)}">` : esc(c.icon)}</span></td>
         <td><strong>${esc(c.name_ar)}</strong><div class="hint">🌳 ${esc(topicPath(c.topic_id) || 'بدون تصنيف')} · /${esc(c.slug)}</div></td>
         <td>${c.is_free ? '<span class="tag ok">🎁 مجاني</span>' : '<span class="tag gold">🔒 بالاشتراك</span>'}${c.visibility === 'members' ? '<span class="tag">👥 مخفي</span>' : ''}</td>
-        <td>${v}</td><td>${activeEnrollments(c.id).length}</td><td>${esc(c.price || '—')}</td>
+        <td>${v}</td><td>${activeEnrollments(c.id).length}</td><td>${(Array.isArray(c.prices) && c.prices.length ? c.prices.map((p) => esc(money(p.amount, p.currency))).join('<br>') : esc(c.price || '—'))}</td>
         <td><span class="tag ${c.published ? 'ok' : ''}">${c.published ? 'منشور' : 'مخفي'}</span></td>
         <td><div class="actions"><button class="btn ghost sm" data-cedit="${c.id}">تعديل</button><button class="btn sm danger" data-cdel="${c.id}">حذف</button></div></td></tr>`;
     }).join('') || '<tr><td colspan="8" class="muted">مفيش كورسات.</td></tr>';
@@ -292,6 +365,8 @@
   function resetCatForm() {
     const f = $('#catForm');
     f.reset(); f.id.value = ''; f.color.value = '#107c41'; f.published.checked = true; f.is_free.checked = false; f.visibility.value = 'public';
+    f.cert_enabled.checked = true;
+    renderPriceRows([]);
     $('#catFormTitle').textContent = '➕ كورس جديد';
     $('#catCancel').classList.add('hidden');
     $('#curCover').innerHTML = '';
@@ -304,7 +379,9 @@
     if (ed) {
       const c = D.categories.find((x) => String(x.id) === ed.dataset.cedit);
       const f = $('#catForm');
-      ['id', 'name_ar', 'name_en', 'desc_ar', 'desc_en', 'outcomes_ar', 'outcomes_en', 'icon', 'price', 'sort_order', 'level_ar', 'level_en', 'slug', 'visibility'].forEach((k) => (f[k].value = c[k] ?? ''));
+      ['id', 'name_ar', 'name_en', 'desc_ar', 'desc_en', 'outcomes_ar', 'outcomes_en', 'icon', 'price', 'sort_order', 'level_ar', 'level_en', 'slug', 'visibility', 'intro_link', 'access_days'].forEach((k) => (f[k].value = c[k] ?? ''));
+      f.cert_enabled.checked = c.cert_enabled !== false;
+      renderPriceRows(Array.isArray(c.prices) ? c.prices : []);
       f.color.value = c.color || '#107c41';
       f.topic_id.value = c.topic_id || '';
       f.published.checked = !!c.published;
@@ -326,6 +403,8 @@
     const fd = new FormData(f);
     fd.set('published', f.published.checked ? 'true' : 'false');
     fd.set('is_free', f.is_free.checked ? 'true' : 'false');
+    fd.set('cert_enabled', f.cert_enabled.checked ? 'true' : 'false');
+    fd.set('prices', JSON.stringify(collectPrices()));
     if (!f.cover.files.length) fd.delete('cover');
     if ($('#rmCover') && $('#rmCover').checked) fd.set('remove_cover', 'true');
     if (!f.slug.value.trim()) fd.set('slug', (f.name_en.value || '').toLowerCase());
@@ -373,6 +452,7 @@
     $('#cancelEdit').classList.add('hidden');
     $('#curFile').innerHTML = ''; $('#curThumb').innerHTML = '';
     applySectionUI();
+    fillModSelect();
   }
   $('#cancelEdit').addEventListener('click', resetItemForm);
   $('#listCat').addEventListener('change', () => { renderItems(); if (!$('#itemForm').id.value && $('#listCat').value) $('#catSelect').value = $('#listCat').value; });
@@ -393,7 +473,7 @@
       return `<tr>
         <td>${th ? `<img class="mini" src="${esc(th)}" alt="">` : `<span class="mini">${section === 'video' ? '🎬' : '🧩'}</span>`}</td>
         <td><strong>${esc(i.title_ar || i.title_en)}</strong><div class="hint">#${i.sort_order} ${i.duration ? '· ' + esc(i.duration) : ''} ${i.file_name ? '· 📎 ' + esc(i.file_name) : ''} ${i.price ? '· ' + esc(i.price) : ''}</div></td>
-        <td>${esc(catName(i.category_id))}</td><td>${accessTag(i)}</td><td>${i.views}</td>
+        <td>${esc(catName(i.category_id))}${i.module_id && D.modules.find((m) => m.id === i.module_id) ? `<div class="hint">📂 ${esc(D.modules.find((m) => m.id === i.module_id).title_ar)}</div>` : ''}</td><td>${accessTag(i)}</td><td>${i.views}</td>
         <td><span class="tag ${i.published ? 'ok' : ''}">${i.published ? 'منشور' : 'مخفي'}</span></td>
         <td><div class="actions"><button class="btn ghost sm" data-edit="${i.id}">تعديل</button><button class="btn sm danger" data-del="${i.id}">حذف</button></div></td></tr>`;
     }).join('') || `<tr><td colspan="7" class="muted">مفيش ${section === 'video' ? 'دروس' : 'تمبلتات'} هنا لسه.</td></tr>`;
@@ -406,6 +486,7 @@
       const f = $('#itemForm');
       ['id', 'title_ar', 'title_en', 'desc_ar', 'desc_en', 'link', 'price', 'duration', 'sort_order'].forEach((k) => (f[k].value = it[k] ?? ''));
       f.category_id.value = it.category_id ?? '';
+      fillModSelect(it.module_id);
       f.is_free.checked = !!it.is_free;
       f.published.checked = !!it.published;
       $('#formTitle').textContent = '✏️ تعديل: ' + (it.title_ar || it.title_en);
@@ -738,6 +819,15 @@
     const box = $('#tzRows');
     box.innerHTML = '';
     zones().forEach((z) => box.appendChild(tzRow(z)));
+    const sec = p.secrets || {};
+    $$('[data-sec]').forEach((i) => { i.value = sec[i.dataset.sec] || ''; i.placeholder = sec['has_' + i.dataset.sec] ? '•••••• محفوظ' : i.placeholder.replace('•••••• محفوظ', ''); });
+    $$('[data-has]').forEach((el) => { el.textContent = sec['has_' + el.dataset.has] ? '✓ محفوظ' : ''; });
+    f.allow_signup.checked = p.allow_signup !== false;
+    $('#pmRows').innerHTML = '';
+    (p.payment_methods || []).forEach((m) => $('#pmRows').appendChild(pmRow(m)));
+    $('#expRows').innerHTML = '';
+    (p.experience || []).forEach((x) => $('#expRows').appendChild(expRow(x)));
+    $('#cvCur').innerHTML = p.cv_url ? `الحالي: <a href="${esc(p.cv_url)}" target="_blank">${esc(p.cv_name || 'CV')}</a> · <button type="button" class="linkish" id="cvRemove">امسحه</button>` : 'لسه مارفعتش CV';
   }
   $('#addTz').addEventListener('click', () => {
     if ($$('#tzRows .tz-row').length >= 6) return alert('أقصى حاجة 6 توقيتات');
@@ -753,21 +843,554 @@
     data.stats = { students: f.students.value.trim(), years: f.years.value.trim() };
     data.timezones = $$('#tzRows .tz-row').map((row) => Object.fromEntries($$('[data-k]', row).map((i) => [i.dataset.k, i.value.trim()])));
     if (!data.timezones.length) return setMsg($('#profileMsg'), 'لازم توقيت واحد على الأقل.');
+    data.secrets = Object.fromEntries($$('[data-sec]').map((i) => [i.dataset.sec, i.value.trim()]));
+    data.allow_signup = f.allow_signup.checked;
+    data.payment_methods = $$('#pmRows .pm-row').map(readPm).filter((m) => m.name_ar);
+    data.experience = $$('#expRows .exp-row').map(readExp).filter((x) => x.title_ar);
     const fd = new FormData();
     fd.set('data', JSON.stringify(data));
     if (f.avatar.files.length) fd.set('avatar', f.avatar.files[0]);
     try {
-      D.profile = await api('/profile', { method: 'PUT', body: fd });
+      await api('/profile', { method: 'PUT', body: fd });
       f.avatar.value = '';
-      fillSelects();
-      renderSessions();
+      await reload();
       setMsg($('#profileMsg'), 'اتحفظ ✅', true);
     } catch (err) { setMsg($('#profileMsg'), err.message); }
   });
   $('#testWa').addEventListener('click', async () => {
-    try { await api('/test-whatsapp', { method: 'POST' }); setMsg($('#profileMsg'), 'اتبعت ✅ شوف الواتساب بتاعك.', true); }
-    catch (err) { setMsg($('#profileMsg'), 'فشل: ' + err.message); }
+    try {
+      const r = await api('/test-notify', { method: 'POST' });
+      const name = { whatsapp: 'واتساب', telegram: 'تليجرام', email: 'إيميل' };
+      const parts = Object.entries(r).map(([k, v]) => `${name[k] || k}: ${v.ok ? '✅' : v.skipped ? '— مش متظبط' : '❌ ' + (v.reason || '')}`);
+      const ok = Object.values(r).some((v) => v.ok);
+      setMsg($('#profileMsg'), (ok ? 'اتبعت — ' : 'ماوصلش — احفظ الإعدادات الأول. ') + parts.join(' · '), ok);
+    } catch (err) { setMsg($('#profileMsg'), 'فشل: ' + err.message); }
   });
 
+  // ======================= prices (several currencies) =======================
+  function priceRow(p = {}) {
+    const d = document.createElement('div');
+    d.className = 'price-row';
+    d.innerHTML = `<select data-k="currency">${CURRENCIES.map(([c, n]) => `<option value="${c}" ${c === p.currency ? 'selected' : ''}>${c} — ${n}</option>`).join('')}</select>
+      <input data-k="amount" type="number" min="0" step="0.01" value="${esc(p.amount ?? '')}" placeholder="المبلغ" />
+      <button type="button" class="btn ghost sm" data-rm>✕</button>`;
+    d.querySelector('[data-rm]').addEventListener('click', () => d.remove());
+    return d;
+  }
+  function renderPriceRows(list) {
+    const box = $('#priceRows');
+    box.innerHTML = '';
+    list.forEach((p) => box.appendChild(priceRow(p)));
+  }
+  function collectPrices() {
+    return $$('#priceRows .price-row').map((r) => ({ currency: r.querySelector('[data-k=currency]').value, amount: Number(r.querySelector('[data-k=amount]').value) }))
+      .filter((p) => p.amount > 0);
+  }
+  $('#addPrice').addEventListener('click', () => {
+    const used = collectPrices().map((p) => p.currency);
+    const next = CURRENCIES.find(([c]) => !used.includes(c));
+    $('#priceRows').appendChild(priceRow({ currency: next ? next[0] : 'EGP' }));
+  });
+
+  // ======================= modules (sections) & quizzes =======================
+  const modsOf = (cid) => D.modules.filter((m) => m.category_id === cid).sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+  function fillModSelect(value) {
+    const cid = Number($('#catSelect').value);
+    const sel = $('#modSelect');
+    const v = value !== undefined ? value : sel.value;
+    sel.innerHTML = '<option value="">— بدون قسم —</option>' + modsOf(cid).map((m) => `<option value="${m.id}">${esc(m.title_ar)}</option>`).join('');
+    sel.value = v || '';
+  }
+  $('#catSelect').addEventListener('change', () => fillModSelect(''));
+  let learnCat = null;
+  function renderLearn() {
+    const sel = $('#learnCat');
+    const keep = sel.value || learnCat || (D.categories[0] && D.categories[0].id) || '';
+    sel.innerHTML = courseOptions();
+    sel.value = keep;
+    if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+    learnCat = Number(sel.value) || null;
+    const mods = modsOf(learnCat);
+    $('#modBody').innerHTML = mods.map((m) => {
+      const n = D.items.filter((i) => i.module_id === m.id).length;
+      return `<tr><td>#${m.sort_order}</td><td><b>${esc(m.title_ar)}</b><div class="hint" dir="ltr">${esc(m.title_en || '')}</div></td><td>${n} درس</td>
+        <td><div class="actions"><button class="btn ghost sm" data-medit="${m.id}">تعديل</button><button class="btn sm danger" data-mdel="${m.id}">حذف</button></div></td></tr>`;
+    }).join('') || '<tr><td class="muted">مفيش أقسام للكورس ده — كل الدروس هتظهر في قائمة واحدة.</td></tr>';
+    const qz = D.quizzes.filter((q) => q.category_id === learnCat).sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+    $('#quizBody').innerHTML = qz.map((q) => {
+      const m = D.modules.find((x) => x.id === q.module_id);
+      const att = D.attempts.filter((a) => a.quiz_id === q.id);
+      const passed = new Set(att.filter((a) => a.passed).map((a) => a.student_id)).size;
+      return `<tr><td><b>${esc(q.title_ar)}</b><div class="hint">${m ? '📂 بعد: ' + esc(m.title_ar) : '🏁 اختبار نهائي'} · ${(q.questions || []).length} سؤال · نجاح ${q.pass_pct}%</div></td>
+        <td class="hint">${att.length} محاولة · ${passed} نجح</td>
+        <td><span class="tag ${q.published ? 'ok' : ''}">${q.published ? 'منشور' : 'مخفي'}</span></td>
+        <td><div class="actions"><button class="btn ghost sm" data-qedit="${q.id}">تعديل</button><button class="btn sm danger" data-qdel="${q.id}">حذف</button></div></td></tr>`;
+    }).join('') || '<tr><td class="muted">مفيش اختبارات للكورس ده لسه.</td></tr>';
+    // certificates
+    $('#certStudent').innerHTML = '<option value="">— الطالب —</option>' + D.students.map((s) => `<option value="${s.id}">${esc(s.name)} (${esc(s.username)})</option>`).join('');
+    $('#certCat').innerHTML = courseOptions();
+    $('#certBody').innerHTML = D.certificates.map((c) => {
+      const st = D.students.find((s) => s.id === c.student_id);
+      return `<tr><td dir="ltr"><a href="/certificate/${esc(c.code)}" target="_blank">${esc(c.code)}</a></td><td>${esc(c.student_name || (st && st.name) || '')}</td>
+        <td>${esc(c.course_name || catName(c.category_id))}</td><td>${esc(fmtShort(c.issued_at))}</td>
+        <td><button class="btn sm danger" data-certdel="${esc(c.code)}">إلغاء</button></td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="muted">لسه مفيش شهادات.</td></tr>';
+  }
+  $('#learnCat').addEventListener('change', () => { learnCat = Number($('#learnCat').value); resetModForm(); $('#quizEditor').classList.add('hidden'); renderLearn(); });
+  function resetModForm() {
+    const f = $('#modForm');
+    f.reset(); f.id.value = ''; f.sort_order.value = modsOf(learnCat).length + 1;
+    $('#modCancel').classList.add('hidden');
+  }
+  $('#modCancel').addEventListener('click', resetModForm);
+  $('#modForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const id = f.id.value;
+    try {
+      await api(id ? '/modules/' + id : '/modules', { method: id ? 'PUT' : 'POST', json: { category_id: learnCat, title_ar: f.title_ar.value.trim(), title_en: f.title_en.value.trim(), sort_order: f.sort_order.value } });
+      await reload(); resetModForm(); setMsg($('#modMsg'), 'اتحفظ ✅', true);
+    } catch (err) { setMsg($('#modMsg'), err.message); }
+  });
+  $('#modBody').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-medit]'), del = e.target.closest('[data-mdel]');
+    if (ed) {
+      const m = D.modules.find((x) => String(x.id) === ed.dataset.medit);
+      const f = $('#modForm');
+      f.id.value = m.id; f.title_ar.value = m.title_ar; f.title_en.value = m.title_en || ''; f.sort_order.value = m.sort_order;
+      $('#modCancel').classList.remove('hidden');
+      f.title_ar.focus();
+    }
+    if (del && confirm('حذف القسم؟ الدروس اللي جواه هتفضل موجودة بس من غير قسم.')) {
+      try { await api('/modules/' + del.dataset.mdel, { method: 'DELETE' }); await reload(); } catch (err) { alert(err.message); }
+    }
+  });
+
+  function qRow(q = { q: '', options: ['', ''], correct: 0, explain: '' }) {
+    const d = document.createElement('div');
+    d.className = 'q-row';
+    const name = 'c' + Math.random().toString(36).slice(2);
+    const optHtml = (o, j) => `<div class="q-opt"><input type="radio" name="${name}" value="${j}" ${j === q.correct ? 'checked' : ''} title="الإجابة الصح"><input type="text" data-opt value="${esc(o)}" placeholder="اختيار ${j + 1}"></div>`;
+    d.innerHTML = `<button type="button" class="btn ghost sm rm" data-rm>✕</button>
+      <label>السؤال<input data-q value="${esc(q.q)}" /></label>
+      <div class="hint">اختار الدايرة جنب الإجابة الصح 👇</div>
+      <div class="q-opts">${q.options.map(optHtml).join('')}</div>
+      <button type="button" class="btn ghost sm" data-addopt>➕ اختيار</button>
+      <label>شرح الإجابة (اختياري — بيظهر بعد التسليم)<input data-explain value="${esc(q.explain || '')}" /></label>`;
+    d.querySelector('[data-rm]').addEventListener('click', () => d.remove());
+    d.querySelector('[data-addopt]').addEventListener('click', () => {
+      const box = d.querySelector('.q-opts');
+      const j = box.children.length;
+      if (j >= 8) return;
+      box.insertAdjacentHTML('beforeend', optHtml('', j));
+    });
+    return d;
+  }
+  function readQ(d) {
+    const opts = $$('[data-opt]', d).map((i) => i.value.trim());
+    const checked = d.querySelector('input[type=radio]:checked');
+    let correct = checked ? Number(checked.value) : 0;
+    const kept = [];
+    let newCorrect = 0;
+    opts.forEach((o, j) => { if (o) { if (j === correct) newCorrect = kept.length; kept.push(o); } });
+    return { q: d.querySelector('[data-q]').value.trim(), options: kept, correct: newCorrect, explain: d.querySelector('[data-explain]').value.trim() };
+  }
+  function openQuiz(q) {
+    const f = $('#quizForm');
+    f.reset();
+    f.id.value = q ? q.id : '';
+    $('#quizMod').innerHTML = '<option value="">🏁 اختبار نهائي (آخر الكورس)</option>' + modsOf(learnCat).map((m) => `<option value="${m.id}">بعد: ${esc(m.title_ar)}</option>`).join('');
+    if (q) {
+      ['title_ar', 'title_en', 'pass_pct', 'sort_order'].forEach((k) => (f[k].value = q[k] ?? ''));
+      f.module_id.value = q.module_id || '';
+      f.published.checked = !!q.published;
+    } else { f.pass_pct.value = 60; f.published.checked = true; f.sort_order.value = D.quizzes.filter((x) => x.category_id === learnCat).length + 1; }
+    $('#qRows').innerHTML = '';
+    (q && q.questions && q.questions.length ? q.questions : [undefined]).forEach((x) => $('#qRows').appendChild(qRow(x)));
+    $('#quizTitle').textContent = q ? '✏️ تعديل: ' + q.title_ar : '➕ اختبار جديد — ' + catName(learnCat);
+    $('#quizMsg').textContent = '';
+    $('#pasteBox').classList.add('hidden');
+    $('#quizEditor').classList.remove('hidden');
+    $('#quizEditor').scrollIntoView({ behavior: 'smooth' });
+  }
+  $('#newQuiz').addEventListener('click', () => { if (!learnCat) return alert('اعمل كورس الأول'); openQuiz(null); });
+  $('#quizCancel').addEventListener('click', () => $('#quizEditor').classList.add('hidden'));
+  $('#addQ').addEventListener('click', () => $('#qRows').appendChild(qRow()));
+  $('#pasteQ').addEventListener('click', () => $('#pasteBox').classList.toggle('hidden'));
+  $('#pasteApply').addEventListener('click', () => {
+    const blocks = $('#pasteText').value.split(/\n\s*\n/).map((b) => b.split('\n').map((x) => x.trim()).filter(Boolean)).filter((b) => b.length >= 3);
+    if (!blocks.length) return alert('مفيش أسئلة بالشكل ده — سؤال في سطر وتحته الاختيارات، وسطر فاضي بين الأسئلة.');
+    // drop the empty starter question
+    $$('#qRows .q-row').forEach((d) => { if (!readQ(d).q) d.remove(); });
+    blocks.forEach((b) => {
+      const opts = b.slice(1);
+      let correct = opts.findIndex((o) => o.startsWith('*'));
+      $('#qRows').appendChild(qRow({ q: b[0], options: opts.map((o) => o.replace(/^\*\s*/, '')), correct: correct < 0 ? 0 : correct, explain: '' }));
+    });
+    $('#pasteText').value = '';
+    $('#pasteBox').classList.add('hidden');
+  });
+  $('#quizForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const questions = $$('#qRows .q-row').map(readQ).filter((q) => q.q && q.options.length >= 2);
+    if (!questions.length) return setMsg($('#quizMsg'), 'ضيف سؤال واحد على الأقل وفيه اختيارين.');
+    const body = { category_id: learnCat, title_ar: f.title_ar.value.trim(), title_en: f.title_en.value.trim(), module_id: f.module_id.value || null, pass_pct: f.pass_pct.value, sort_order: f.sort_order.value, published: f.published.checked, questions };
+    const id = f.id.value;
+    try {
+      await api(id ? '/quizzes/' + id : '/quizzes', { method: id ? 'PUT' : 'POST', json: body });
+      await reload();
+      $('#quizEditor').classList.add('hidden');
+      toastAdmin('اتحفظ الاختبار ✅');
+    } catch (err) { setMsg($('#quizMsg'), err.message); }
+  });
+  $('#quizBody').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-qedit]'), del = e.target.closest('[data-qdel]');
+    if (ed) openQuiz(D.quizzes.find((q) => String(q.id) === ed.dataset.qedit));
+    if (del && confirm('حذف الاختبار ونتايجه؟')) {
+      try { await api('/quizzes/' + del.dataset.qdel, { method: 'DELETE' }); await reload(); } catch (err) { alert(err.message); }
+    }
+  });
+  $('#certForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const r = await api('/certificates', { method: 'POST', json: { student_id: f.student_id.value, category_id: f.category_id.value } });
+      await reload();
+      window.open('/certificate/' + r.code, '_blank');
+    } catch (err) { alert(err.message); }
+  });
+  $('#certBody').addEventListener('click', async (e) => {
+    const d = e.target.closest('[data-certdel]');
+    if (d && confirm('إلغاء الشهادة؟ لينك التحقق هيبطل يشتغل.')) {
+      try { await api('/certificates/' + encodeURIComponent(d.dataset.certdel), { method: 'DELETE' }); await reload(); } catch (err) { alert(err.message); }
+    }
+  });
+  function toastAdmin(text) { setMsg($('#modMsg'), text, true); }
+
+  // ======================= payments =======================
+  const ORD = { pending: '<span class="tag new">⏳ قيد المراجعة</span>', approved: '<span class="tag ok">✅ اتأكد</span>', rejected: '<span class="tag">❌ مرفوض</span>' };
+  const methodName = (id) => { const m = (D.profile.payment_methods || []).find((x) => x.id === id); return m ? `${m.icon || ''} ${m.name_ar}` : id || '—'; };
+  $('#ordStatusF').addEventListener('change', renderOrders);
+  function renderOrders() {
+    const pend = D.orders.filter((o) => o.status === 'pending').length;
+    $('#ordCount').textContent = pend ? `(${pend})` : '';
+    const rev = {};
+    D.orders.filter((o) => o.status === 'approved').forEach((o) => { rev[o.currency] = (rev[o.currency] || 0) + Number(o.amount || 0); });
+    const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    const revM = {};
+    D.orders.filter((o) => o.status === 'approved' && new Date(o.decided_at || o.created_at) >= month).forEach((o) => { revM[o.currency] = (revM[o.currency] || 0) + Number(o.amount || 0); });
+    $('#revKpis').innerHTML = [
+      [pend, 'محتاج مراجعة'],
+      [Object.entries(revM).map(([c, a]) => money(a, c)).join('<br>') || '0', 'إيراد الشهر ده'],
+      [Object.entries(rev).map(([c, a]) => money(a, c)).join('<br>') || '0', 'إجمالي الإيراد'],
+    ].map(([n, l]) => `<div class="kpi"><b style="font-size:20px">${n}</b><span>${l}</span></div>`).join('');
+    const sf = $('#ordStatusF').value;
+    const list = D.orders.filter((o) => !sf || o.status === sf);
+    $('#ordBody').innerHTML = list.map((o) => {
+      const st = D.students.find((s) => s.id === o.student_id);
+      const wa = st && st.phone ? 'https://wa.me/' + st.phone.replace(/\D/g, '') : '';
+      return `<tr>
+        <td style="white-space:nowrap">${esc(fmtShort(o.created_at))}</td>
+        <td>${st ? `<b>${esc(st.name)}</b><div class="hint" dir="ltr">${wa ? `<a href="${esc(wa)}" target="_blank" rel="noopener">${esc(st.phone)}</a>` : ''} ${esc(st.username)}</div>` : '—'}</td>
+        <td>${esc(o.course_name || catName(o.category_id))}</td>
+        <td><b>${esc(money(o.amount, o.currency))}</b></td>
+        <td>${esc(methodName(o.method))}</td>
+        <td style="max-width:220px;white-space:pre-wrap">${esc(o.reference || '')}${o.note ? `<div class="hint">${esc(o.note)}</div>` : ''}${o.admin_note ? `<div class="hint">📝 ${esc(o.admin_note)}</div>` : ''}</td>
+        <td>${ORD[o.status] || esc(o.status)}</td>
+        <td><div class="actions">
+          ${o.receipt_path ? `<button class="btn ghost sm" data-receipt="${o.id}">🧾 الإيصال</button>` : ''}
+          ${o.status !== 'approved' ? `<button class="btn primary sm" data-approve="${o.id}">✅ تأكيد</button>` : ''}
+          ${o.status === 'pending' ? `<button class="btn ghost sm" data-reject="${o.id}">❌ رفض</button>` : ''}
+          <button class="btn sm danger" data-odel="${o.id}">حذف</button></div></td></tr>`;
+    }).join('') || `<tr><td colspan="8" class="muted">${sf === 'pending' ? 'مفيش مدفوعات محتاجة مراجعة 👌' : 'مفيش مدفوعات.'}</td></tr>`;
+  }
+  $('#ordBody').addEventListener('click', async (e) => {
+    const rc = e.target.closest('[data-receipt]'), ap = e.target.closest('[data-approve]'), rj = e.target.closest('[data-reject]'), del = e.target.closest('[data-odel]');
+    try {
+      if (rc) { const w = window.open('', '_blank'); const r = await api(`/orders/${rc.dataset.receipt}/receipt`); if (w) w.location = r.url; else location.href = r.url; }
+      if (ap) {
+        if (!confirm('تأكيد الدفع وفتح الكورس للطالب؟')) return;
+        const w = window.open('', '_blank');
+        const r = await api(`/orders/${ap.dataset.approve}/approve`, { method: 'POST', json: {} });
+        if (r.whatsapp && w) w.location = r.whatsapp; else if (w) w.close();
+        await reload();
+      }
+      if (rj) {
+        const note = prompt('سبب الرفض (بيتكتب في رسالة الواتساب للطالب):', 'الإيصال مش واضح');
+        if (note === null) return;
+        const w = window.open('', '_blank');
+        const r = await api(`/orders/${rj.dataset.reject}/reject`, { method: 'POST', json: { admin_note: note } });
+        if (r.whatsapp && w) w.location = r.whatsapp; else if (w) w.close();
+        await reload();
+      }
+      if (del && confirm('حذف عملية الدفع والإيصال بتاعها؟ (الاشتراك مش هيتلغي)')) { await api('/orders/' + del.dataset.odel, { method: 'DELETE' }); await reload(); }
+    } catch (err) { alert(err.message); }
+  });
+
+  // ======================= payment methods (settings) =======================
+  function pmRow(m = {}) {
+    const d = document.createElement('div');
+    d.className = 'pm-row';
+    d.dataset.id = m.id || '';
+    const cur = m.currencies || [];
+    d.innerHTML = `<button type="button" class="btn ghost sm rm" data-rm>✕</button>
+      <div class="row4">
+        <label>الاسم بالعربي<input data-k="name_ar" value="${esc(m.name_ar || '')}" placeholder="فودافون كاش" /></label>
+        <label>Name (English)<input data-k="name_en" dir="ltr" value="${esc(m.name_en || '')}" placeholder="Vodafone Cash" /></label>
+        <label>أيقونة<input data-k="icon" value="${esc(m.icon || '💳')}" maxlength="8" /></label>
+        <div><div class="hint" style="margin-top:6px">بتظهر مع أنهي عملة؟ (فاضي = كلهم)</div><div class="checks" style="gap:10px;margin:4px 0">${CURRENCIES.map(([c]) => `<label class="check"><input type="checkbox" data-cur="${c}" ${cur.includes(c) ? 'checked' : ''}/> ${c}</label>`).join('')}</div></div>
+      </div>
+      <div class="row2">
+        <label>بيانات التحويل بالعربي<textarea data-k="details_ar" rows="3" placeholder="حوّل على رقم 010xxxxxxxx (أحمد إبراهيم)">${esc(m.details_ar || '')}</textarea></label>
+        <label>Transfer details (English)<textarea data-k="details_en" rows="3" dir="ltr">${esc(m.details_en || '')}</textarea></label>
+      </div>`;
+    d.querySelector('[data-rm]').addEventListener('click', () => d.remove());
+    return d;
+  }
+  const readPm = (d) => ({
+    id: d.dataset.id || undefined,
+    ...Object.fromEntries($$('[data-k]', d).map((i) => [i.dataset.k, i.value.trim()])),
+    currencies: $$('[data-cur]', d).filter((i) => i.checked).map((i) => i.dataset.cur),
+  });
+  $('#addPm').addEventListener('click', () => {
+    const presets = [
+      { name_ar: 'فودافون كاش', name_en: 'Vodafone Cash', icon: '📱', currencies: ['EGP'] },
+      { name_ar: 'إنستاباي', name_en: 'InstaPay', icon: '⚡', currencies: ['EGP'] },
+      { name_ar: 'تحويل بنكي', name_en: 'Bank transfer', icon: '🏦', currencies: [] },
+      { name_ar: 'STC Pay', name_en: 'STC Pay', icon: '💜', currencies: ['SAR'] },
+    ];
+    const used = $$('#pmRows .pm-row').map((r) => r.querySelector('[data-k=name_ar]').value);
+    $('#pmRows').appendChild(pmRow(presets.find((p) => !used.includes(p.name_ar)) || {}));
+  });
+
+  // ======================= experience timeline =======================
+  function expRow(x = {}) {
+    const d = document.createElement('div');
+    d.className = 'exp-row';
+    d.innerHTML = `<button type="button" class="btn ghost sm rm" data-rm>✕</button>
+      <div class="row4">
+        <label>المسمى بالعربي<input data-k="title_ar" value="${esc(x.title_ar || '')}" /></label>
+        <label>Title (English)<input data-k="title_en" dir="ltr" value="${esc(x.title_en || '')}" /></label>
+        <label>من (سنة-شهر)<input data-k="from" dir="ltr" value="${esc(x.from || '')}" placeholder="2017-08" /></label>
+        <label>لحد (فاضي = لحد دلوقتي)<input data-k="to" dir="ltr" value="${esc(x.to || '')}" placeholder="" /></label>
+        <label>الجهة بالعربي<input data-k="org" value="${esc(x.org || '')}" /></label>
+        <label>Organization (English)<input data-k="org_en" dir="ltr" value="${esc(x.org_en || '')}" /></label>
+      </div>
+      <div class="row2">
+        <label>تفاصيل بالعربي<textarea data-k="desc_ar" rows="2">${esc(x.desc_ar || '')}</textarea></label>
+        <label>Details (English)<textarea data-k="desc_en" rows="2" dir="ltr">${esc(x.desc_en || '')}</textarea></label>
+      </div>`;
+    d.querySelector('[data-rm]').addEventListener('click', () => d.remove());
+    return d;
+  }
+  const readExp = (d) => Object.fromEntries($$('[data-k]', d).map((i) => [i.dataset.k, i.value.trim()]));
+  $('#addExp').addEventListener('click', () => $('#expRows').prepend(expRow()));
+
+  // ======================= CV & Telegram =======================
+  $('#cvUpload').addEventListener('click', async () => {
+    const f = $('#cvFile').files[0];
+    if (!f) return alert('اختار ملف الـ CV الأول');
+    const fd = new FormData(); fd.set('cv', f);
+    try { await api('/cv', { method: 'POST', body: fd }); $('#cvFile').value = ''; await reload(); setMsg($('#profileMsg'), 'اترفع الـ CV ✅', true); } catch (err) { alert(err.message); }
+  });
+  $('#profileForm').addEventListener('click', async (e) => {
+    if (!e.target.closest('#cvRemove')) return;
+    if (!confirm('مسح الـ CV من الموقع؟')) return;
+    const fd = new FormData(); fd.set('remove', 'true');
+    try { await api('/cv', { method: 'POST', body: fd }); await reload(); } catch (err) { alert(err.message); }
+  });
+  $('#tgDetect').addEventListener('click', async () => {
+    try {
+      const r = await api('/telegram-chat-id', { method: 'POST', json: { token: $('[data-sec=telegram_token]').value.trim() } });
+      $('[data-sec=telegram_chat_id]').value = r.chat_id;
+      setMsg($('#profileMsg'), `لقيته ✅ (${r.name}) — دوس «حفظ الإعدادات» تحت.`, true);
+    } catch (err) { setMsg($('#profileMsg'), err.message); }
+  });
+
+  // ======================= reviews =======================
+  $('#revStatusF').addEventListener('change', renderReviews);
+  function renderReviews() {
+    const pend = D.reviews.filter((r) => !r.approved).length;
+    $('#revCount').textContent = pend ? `(${pend})` : '';
+    $('#revCat').innerHTML = '<option value="">— عام —</option>' + courseOptions();
+    const sf = $('#revStatusF').value;
+    const list = D.reviews.filter((r) => !sf || (sf === 'pending' ? !r.approved : r.approved));
+    $('#revBody').innerHTML = list.map((r) => `<tr>
+      <td style="white-space:nowrap">${esc(fmtShort(r.created_at))}</td>
+      <td>${esc(r.name)}${r.student_id ? '<div class="hint">👤 طالب مسجّل</div>' : ''}</td>
+      <td>${esc(r.category_id ? catName(r.category_id) : 'عام')}</td>
+      <td class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</td>
+      <td style="max-width:320px;white-space:pre-wrap">${esc(r.body || '')}</td>
+      <td>${r.approved ? '<span class="tag ok">ظاهر</span>' : '<span class="tag new">مستني موافقة</span>'}${r.featured ? '<span class="tag gold">⭐ مميّز</span>' : ''}</td>
+      <td><div class="actions">
+        <button class="btn ${r.approved ? 'ghost' : 'primary'} sm" data-rapp="${r.id}">${r.approved ? 'إخفاء' : '✅ إظهار'}</button>
+        <button class="btn ghost sm" data-rfeat="${r.id}">${r.featured ? 'شيل التمييز' : '⭐ تمييز'}</button>
+        <button class="btn sm danger" data-rvdel="${r.id}">حذف</button></div></td></tr>`).join('') || `<tr><td colspan="7" class="muted">${sf === 'pending' ? 'مفيش آراء مستنية موافقة 👌' : 'مفيش آراء لسه.'}</td></tr>`;
+  }
+  $('#revBody').addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-rapp]'), f = e.target.closest('[data-rfeat]'), d = e.target.closest('[data-rvdel]');
+    const find = (id) => D.reviews.find((r) => String(r.id) === id);
+    try {
+      if (a) { const r = find(a.dataset.rapp); await api('/reviews/' + r.id, { method: 'PATCH', json: { approved: !r.approved } }); await reload(); }
+      if (f) { const r = find(f.dataset.rfeat); await api('/reviews/' + r.id, { method: 'PATCH', json: { featured: !r.featured, approved: true } }); await reload(); }
+      if (d && confirm('حذف الرأي؟')) { await api('/reviews/' + d.dataset.rvdel, { method: 'DELETE' }); await reload(); }
+    } catch (err) { alert(err.message); }
+  });
+  $('#revForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api('/reviews', { method: 'POST', json: { name: f.name.value.trim(), category_id: f.category_id.value, rating: f.rating.value, body: f.body.value.trim(), featured: f.featured.checked, approved: true } });
+      f.reset(); await reload(); setMsg($('#revMsg'), 'اتضاف ✅', true);
+    } catch (err) { setMsg($('#revMsg'), err.message); }
+  });
+
+  // ======================= portfolio works =======================
+  function renderProjects() {
+    $('#pjBody').innerHTML = D.projects.map((p) => `<tr>
+      <td>${p.image_url ? `<img class="mini" src="${esc(p.image_url)}" alt="">` : '<span class="mini">💼</span>'}</td>
+      <td><b>${esc(p.title_ar)}</b><div class="hint">#${p.sort_order} · ${esc(p.tags || '')}</div></td>
+      <td><span class="tag ${p.published ? 'ok' : ''}">${p.published ? 'منشور' : 'مخفي'}</span></td>
+      <td><div class="actions"><button class="btn ghost sm" data-pjedit="${p.id}">تعديل</button><button class="btn sm danger" data-pjdel="${p.id}">حذف</button></div></td></tr>`).join('')
+      || '<tr><td class="muted">لسه مفيش أعمال — ضيف أول شغل من فوق (قسم «أعمالي» في الموقع مش هيظهر غير لما تضيف حاجة).</td></tr>';
+  }
+  function resetPjForm() {
+    const f = $('#pjForm');
+    f.reset(); f.id.value = ''; f.published.checked = true;
+    $('#pjFormTitle').textContent = '➕ شغل جديد';
+    $('#pjCancel').classList.add('hidden');
+    $('#curPjImg').innerHTML = '';
+  }
+  $('#pjCancel').addEventListener('click', resetPjForm);
+  $('#pjBody').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-pjedit]'), del = e.target.closest('[data-pjdel]');
+    if (ed) {
+      const p = D.projects.find((x) => String(x.id) === ed.dataset.pjedit);
+      const f = $('#pjForm');
+      ['id', 'title_ar', 'title_en', 'desc_ar', 'desc_en', 'tags', 'link', 'sort_order'].forEach((k) => (f[k].value = p[k] ?? ''));
+      f.published.checked = !!p.published;
+      $('#pjFormTitle').textContent = '✏️ تعديل: ' + p.title_ar;
+      $('#pjCancel').classList.remove('hidden');
+      $('#curPjImg').innerHTML = p.image_url ? `الحالية: <a href="${esc(p.image_url)}" target="_blank">فتح</a> · <label class="check" style="display:inline-flex"><input type="checkbox" id="rmPjImg"> امسحها</label>` : '';
+      f.scrollIntoView({ behavior: 'smooth' });
+    }
+    if (del && confirm('حذف الشغل ده؟')) {
+      try { await api('/projects/' + del.dataset.pjdel, { method: 'DELETE' }); await reload(); } catch (err) { alert(err.message); }
+    }
+  });
+  $('#pjForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const fd = new FormData(f);
+    fd.set('published', f.published.checked ? 'true' : 'false');
+    if (!f.image.files.length) fd.delete('image');
+    if ($('#rmPjImg') && $('#rmPjImg').checked) fd.set('remove_image', 'true');
+    const id = f.id.value; fd.delete('id');
+    try {
+      await api(id ? '/projects/' + id : '/projects', { method: id ? 'PUT' : 'POST', body: fd });
+      resetPjForm(); await reload(); setMsg($('#pjMsg'), 'اتحفظ ✅', true);
+    } catch (err) { setMsg($('#pjMsg'), err.message); }
+  });
+
+  // ======================= visit statistics =======================
+  const COUNTRY = { EG: '🇪🇬 مصر', SA: '🇸🇦 السعودية', AE: '🇦🇪 الإمارات', KW: '🇰🇼 الكويت', QA: '🇶🇦 قطر', BH: '🇧🇭 البحرين', OM: '🇴🇲 عُمان', JO: '🇯🇴 الأردن', IQ: '🇮🇶 العراق', LB: '🇱🇧 لبنان', SD: '🇸🇩 السودان', LY: '🇱🇾 ليبيا', TN: '🇹🇳 تونس', DZ: '🇩🇿 الجزائر', MA: '🇲🇦 المغرب', GB: '🇬🇧 بريطانيا', DE: '🇩🇪 ألمانيا', FR: '🇫🇷 فرنسا', US: '🇺🇸 أمريكا', YE: '🇾🇪 اليمن', SY: '🇸🇾 سوريا', PS: '🇵🇸 فلسطين' };
+  let statsBusy = false;
+  async function loadStats() {
+    if (statsBusy || D.upgraded === false) return;
+    statsBusy = true;
+    try {
+      const s = await api('/stats?days=' + $('#statDays').value);
+      const today = s.series[s.series.length - 1] || { views: 0, visitors: 0 };
+      $('#statKpis').innerHTML = [[s.visitors, 'زائر'], [s.views, 'مشاهدة صفحة'], [today.visitors, 'زائر النهارده'], [s.days ? Math.round(s.visitors / s.days * 10) / 10 : 0, 'متوسط زوار/يوم']]
+        .map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
+      const max = Math.max(1, ...s.series.map((d) => d.views));
+      const every = Math.ceil(s.series.length / 8);
+      $('#statChart').innerHTML = s.series.map((d, i) => `<div class="bar" style="height:${(d.views / max) * 100}%" title="${d.day}: ${d.views} مشاهدة · ${d.visitors} زائر"><i style="height:${d.views ? (d.visitors / d.views) * 100 : 0}%"></i>${i % every === 0 ? `<span class="lbl">${d.day.slice(5)}</span>` : ''}</div>`).join('');
+      const rows = (list, fmt) => list.length ? list.map(([k, n]) => `<tr><td>${fmt(k)}</td><td><b>${n}</b></td></tr>`).join('') : '<tr><td class="muted">—</td></tr>';
+      $('#statCountries').innerHTML = rows(s.countries, (k) => esc(COUNTRY[k] || k));
+      $('#statCourses').innerHTML = rows(s.courses, (k) => esc(catName(k)));
+      $('#statRefs').innerHTML = rows(s.referrers, (k) => esc(k));
+      $('#statDevices').innerHTML = rows(s.devices, (k) => (k === 'mobile' ? '📱 موبايل' : '💻 كمبيوتر'));
+    } catch (err) {
+      $('#statKpis').innerHTML = `<p class="hint">الإحصائيات مش متاحة: ${esc(err.message)}</p>`;
+    } finally { statsBusy = false; }
+  }
+  $('#statDays').addEventListener('change', loadStats);
+
+  // ======================= Excel export =======================
+  let xlsxLoading = null;
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    xlsxLoading = xlsxLoading || new Promise((ok, fail) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = () => ok(window.XLSX);
+      sc.onerror = () => { xlsxLoading = null; fail(new Error('ماقدرتش أحمّل مكتبة Excel — اتأكد من النت')); };
+      document.head.appendChild(sc);
+    });
+    return xlsxLoading;
+  }
+  const dt = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' }) : '');
+  const SHEETS = {
+    students: ['الطلاب', () => D.students.map((s) => {
+      const ens = D.enrollments.filter((e) => e.student_id === s.id);
+      return {
+        'الاسم': s.name, 'اسم المستخدم': s.username, 'الموبايل': s.phone || '', 'الإيميل': s.email || '',
+        'الكورسات': ens.map((e) => (cat(e.category_id) || {}).name_ar).filter(Boolean).join('، '),
+        'عدد الكورسات': ens.length, 'سجّل بنفسه': s.self_registered ? 'نعم' : 'لا', 'الحالة': s.active ? 'شغّال' : 'متوقف',
+        'آخر دخول': dt(s.last_login), 'تاريخ التسجيل': dt(s.created_at), 'ملاحظات': s.notes || '',
+      };
+    })],
+    enrollments: ['الاشتراكات', () => D.enrollments.map((e) => {
+      const s = D.students.find((x) => x.id === e.student_id) || {};
+      const c = cat(e.category_id) || {};
+      const lessons = D.items.filter((i) => i.section === 'video' && i.category_id === e.category_id).map((i) => i.id);
+      const done = D.progress.filter((p) => p.student_id === e.student_id && lessons.includes(p.item_id)).length;
+      const expired = e.expires_at && new Date(e.expires_at) < Date.now();
+      return {
+        'الطالب': s.name || '', 'اسم المستخدم': s.username || '', 'الموبايل': s.phone || '', 'الكورس': c.name_ar || '',
+        'بداية الاشتراك': dt(e.created_at), 'ينتهي': e.expires_at ? dt(e.expires_at) : 'مفتوح', 'الحالة': expired ? 'منتهي' : 'شغّال',
+        'الدروس اللي خلصها': done, 'إجمالي الدروس': lessons.length, 'نسبة الإنجاز %': lessons.length ? Math.round((done / lessons.length) * 100) : 0,
+        'الشهادة': (D.certificates.find((x) => x.student_id === e.student_id && x.category_id === e.category_id) || {}).code || '',
+      };
+    })],
+    orders: ['المدفوعات', () => D.orders.map((o) => {
+      const s = D.students.find((x) => x.id === o.student_id) || {};
+      return {
+        'التاريخ': dt(o.created_at), 'الطالب': s.name || '', 'الموبايل': s.phone || '', 'الكورس': o.course_name || (cat(o.category_id) || {}).name_ar || '',
+        'المبلغ': Number(o.amount || 0), 'العملة': o.currency, 'الطريقة': methodName(o.method).trim(), 'رقم العملية': o.reference || '',
+        'ملاحظة الطالب': o.note || '', 'الحالة': { pending: 'قيد المراجعة', approved: 'اتأكد', rejected: 'مرفوض' }[o.status] || o.status,
+        'تاريخ القرار': dt(o.decided_at), 'ملاحظتك': o.admin_note || '',
+      };
+    })],
+    requests: ['الطلبات', () => D.requests.map((r) => ({
+      'التاريخ': dt(r.created_at), 'الاسم': r.name, 'الموبايل': r.phone, 'الكورس': r.category_id ? (cat(r.category_id) || {}).name_ar || '' : '',
+      'بخصوص': r.item_title || '', 'الرسالة': r.message || '', 'الحالة': STATUS[r.status] || r.status,
+    }))],
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-export]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      const X = await loadXlsx();
+      const keys = b.dataset.export === 'all' ? Object.keys(SHEETS) : [b.dataset.export];
+      const wb = X.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+      keys.forEach((k) => {
+        const [name, rows] = SHEETS[k];
+        const data = rows();
+        const ws = X.utils.json_to_sheet(data.length ? data : [{ '—': 'مفيش بيانات' }]);
+        const cols = Object.keys(data[0] || { '—': '' });
+        ws['!cols'] = cols.map((c) => ({ wch: Math.min(45, Math.max(c.length + 2, ...data.map((r) => String(r[c] ?? '').length + 2))) }));
+        X.utils.book_append_sheet(wb, ws, name);
+      });
+      const day = new Date().toISOString().slice(0, 10);
+      X.writeFile(wb, `academy-${b.dataset.export}-${day}.xlsx`);
+    } catch (err) { alert(err.message); } finally { b.disabled = false; }
+  });
+
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   if (pwd) start().catch(logout);
 })();
