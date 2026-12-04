@@ -110,7 +110,7 @@ alter table public.certificates  enable row level security;
 alter table public.reviews       enable row level security;
 alter table public.orders        enable row level security;
 
--- portfolio projects ("أعمالي")
+-- portfolio projects (works)
 create table if not exists public.projects (
   id          bigint generated always as identity primary key,
   title_ar    text not null,
@@ -141,10 +141,10 @@ create table if not exists public.visits (
 create index if not exists visits_created_idx on public.visits (created_at desc);
 alter table public.visits enable row level security;
 
--- starting experience timeline (edit it from the admin panel → Settings)
+-- starting experience timeline (edit it from the admin panel -> Settings)
 update public.settings set data = data || jsonb_build_object('experience', jsonb_build_array(
-  jsonb_build_object('title_ar','مشرف حسابات ومشرف تحليل بيانات','title_en','Accounting & Data Analysis Supervisor','org','الأهلي للخدمات الطبية (AMC)','from','2017-08','to','','desc_ar','تقارير مالية وتشغيلية بـ Excel و Power Query و Power BI وربطها بقواعد البيانات.'),
-  jsonb_build_object('title_ar','محلل بيانات ومالي','title_en','Data & Financial Analyst','org','صيدليات صحة أهل مصر','from','2026-06','to','','desc_ar','متابعة الربحية ودقة تسجيل الضرائب والخصومات بـ Power Query.'),
-  jsonb_build_object('title_ar','مدير مالي واستشاري ERP (عمل حر)','title_en','Financial Manager & ERP Consultant (freelance)','org','جمعية الديسلكسيا','from','2024-06','to','','desc_ar','إدارة الحسابات واستشارات Dynamics 365.'),
-  jsonb_build_object('title_ar','مدرّب','title_en','Instructor','org','منصة بالعلم','from','2026-09','to','','desc_ar','تدريس كورسات Excel و Power Query وتحليل البيانات.')
+  jsonb_build_object('title_ar',U&'\0645\0634\0631\0641 \062d\0633\0627\0628\0627\062a \0648\0645\0634\0631\0641 \062a\062d\0644\064a\0644 \0628\064a\0627\0646\0627\062a','title_en','Accounting & Data Analysis Supervisor','org',U&'\0627\0644\0623\0647\0644\064a \0644\0644\062e\062f\0645\0627\062a \0627\0644\0637\0628\064a\0629 (AMC)','from','2017-08','to','','desc_ar',U&'\062a\0642\0627\0631\064a\0631 \0645\0627\0644\064a\0629 \0648\062a\0634\063a\064a\0644\064a\0629 \0628\0640 Excel \0648 Power Query \0648 Power BI \0648\0631\0628\0637\0647\0627 \0628\0642\0648\0627\0639\062f \0627\0644\0628\064a\0627\0646\0627\062a.'),
+  jsonb_build_object('title_ar',U&'\0645\062d\0644\0644 \0628\064a\0627\0646\0627\062a \0648\0645\0627\0644\064a','title_en','Data & Financial Analyst','org',U&'\0635\064a\062f\0644\064a\0627\062a \0635\062d\0629 \0623\0647\0644 \0645\0635\0631','from','2026-06','to','','desc_ar',U&'\0645\062a\0627\0628\0639\0629 \0627\0644\0631\0628\062d\064a\0629 \0648\062f\0642\0629 \062a\0633\062c\064a\0644 \0627\0644\0636\0631\0627\0626\0628 \0648\0627\0644\062e\0635\0648\0645\0627\062a \0628\0640 Power Query.'),
+  jsonb_build_object('title_ar',U&'\0645\062f\064a\0631 \0645\0627\0644\064a \0648\0627\0633\062a\0634\0627\0631\064a ERP (\0639\0645\0644 \062d\0631)','title_en','Financial Manager & ERP Consultant (freelance)','org',U&'\062c\0645\0639\064a\0629 \0627\0644\062f\064a\0633\0644\0643\0633\064a\0627','from','2024-06','to','','desc_ar',U&'\0625\062f\0627\0631\0629 \0627\0644\062d\0633\0627\0628\0627\062a \0648\0627\0633\062a\0634\0627\0631\0627\062a Dynamics 365.'),
+  jsonb_build_object('title_ar',U&'\0645\062f\0631\0651\0628','title_en','Instructor','org',U&'\0645\0646\0635\0629 \0628\0627\0644\0639\0644\0645','from','2026-09','to','','desc_ar',U&'\062a\062f\0631\064a\0633 \0643\0648\0631\0633\0627\062a Excel \0648 Power Query \0648\062a\062d\0644\064a\0644 \0627\0644\0628\064a\0627\0646\0627\062a.')
 )) where id = 1 and not (data ? 'experience');
